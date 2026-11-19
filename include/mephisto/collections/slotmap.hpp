@@ -1,0 +1,50 @@
+#ifndef _MEPHISTO_COLLECTIONS_SLOTMAP_HPP_INCLUDED
+#define _MEPHISTO_COLLECTIONS_SLOTMAP_HPP_INCLUDED
+
+#include <cstdint>
+
+namespace mephisto {
+	/**
+	 * SlotMap is a data structure allowing to register unique identifiers using versionning.
+	 * A slot is identified by both an id and a version.
+	 * It allows to reuse ids when they are removed from the map with high efficiency.
+	 *
+	 * Free slots are stored in a linked list inside the slot buffer, 
+	 * The slot map has a limit index allowing not to initialize all buffer elements.
+	 */
+	class SlotMap {
+	public:
+		using Index = uint32_t;
+		struct Slot {
+			bool used;
+			union {
+				Index indice;
+				Index next;
+			};
+			uint32_t version;
+		};
+
+		SlotMap(uint32_t capacity);
+		~SlotMap();
+
+		//! Is true iff the specified slot is in the map
+		bool mem(Slot e) const;
+
+		//! Add a slot to the slotmap and returns it
+		Slot add();
+
+		//! Removes a slot from the slotmap
+		void remove(Slot e);
+
+		//! Returns the slot map's number of elements/cardinal
+		uint32_t size() const;
+
+	private:
+		uint32_t _card;
+		uint32_t _capacity; //! Capacity of the slot buffer
+		Index _limit; //! Index of the last used slot ever
+		Index _hd; //! Head of the free slots linked list
+		Slot * _buffer; //! Contains all slots, is an array of size _capacity
+	};
+}
+#endif
