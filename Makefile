@@ -1,35 +1,36 @@
-##########################
-# PARAMETRES MODIFIABLES #
-##########################
+# $(VERBOSE).SILENT:
+SRC_DIR=src
+INC_DIR=include
+TEST_DIR=test
+LD_DIR=ldscripts
+LIB_DIR=lib
+ELF_NAME=app
+TEMPLATE_DIR=templates
+DOCS_DIR=doc
+LIB_NAME=libmephisto
 
 # Compilateurs C et C++
-SHELL=/usr/bin/fish
-CPREPROC = gcc-14.2.0 -E
-CC = gcc-14.2.0
-CPPC = g++-14.2.0
+CPREPROC = gcc -E
+CC = gcc
+CPPC = g++
 LINKER = ld
 
-# Différents répertoires utiles. Tous sont relatifs au répertoire du Makefile
+# Répertoires des builds (a priori inutile d'y toucher)
 BUILD_ROOT = build
-LIB_DIR = lib 
-SRC_DIR = src
-INC_DIR = include
-LD_DIR = ldscripts
-TEMPLATE_DIR = templates
 OBJ_DIR := $(BUILD_ROOT)/obj
 BIN_DIR := $(BUILD_ROOT)/bin
+TESTS_BUILD = $(BUILD_ROOT)/tests
 
-GLOBAL_INCLUDES =
+# Répertoire racine lors de l'exécution de tests : TODO : système en isolation
+TESTS_EXECUTION_DIR=$(BUILD_ROOT)/tests_exec
+
+GLOBAL_INCLUDES = # a priori toujours vide
 
 LINKER_SCRIPT_TEMPLATE=link.template.ld
-
-# Fichiers générés dans BIN_DIR
-ELF_NAME = main
-LIB_NAME = libmephisto
 LINKER_SCRIPT = $(BUILD_ROOT)/link.ld
 
 # Extensions
-EXT_TO_COMPILE = cpp c
+EXT_TO_COMPILE = c cpp
 EXT_OTHERS = h hpp tpp json frag vert geom tesc tese comp glsl
 
 # Librairies à ajouter au projet
@@ -48,24 +49,69 @@ CPPFLAGS += -mrdrnd -mrdseed # extensions pour les générations aléatoires phy
 # LE CODE CI-DESSOUS NE DOIT PAS ETRE MODIFIE #
 ###############################################
 
-DEFAULT_FLAGS = -pipe -Wall -pedantic -I$(INC_DIR) -I$(TEMPLATE_DIR) -MMD -MP -I/usr/local/gcc-14.2.0/include/c++/14.2.0 -I/usr/local/gcc-14.2.0/lib/gcc/x86_64-linux-gnu/14.2.0/include $(foreach i, $(GLOBAL_INCLUDES), -include $(i))
-DEFAULT_LDLIBS = -lm  -L/usr/local/gcc-14.2.0/lib/gcc/x86_64-linux-gnu/14.2.0
+PRECOMPILED_MACROS = -D__PROJECT_DIRECTORY__=\"$(shell pwd)\"
 
+DEFAULT_FLAGS = -Wall -Wextra -Wconversion -Wno-unused-parameter -Wno-unused-function -Wno-sign-conversion -Wdouble-promotion
+DEFAULT_FLAGS += -I$(INC_DIR) -I$(TEMPLATE_DIR) $(foreach i, $(GLOBAL_INCLUDES), -include $(i))
+DEFAULT_FLAGS += $(PRECOMPILED_MACROS)
+DEFAULT_LDLIBS = # Rien pour l'instant...
+
+# Choix des drapeaux selon le mode de compilation :
 ifeq ($(BUILD), release)
-DEFAULT_FLAGS += -DNDEBUG -Ofast -march=native # fast permet les optis mathématiques même si moins bien dans le cas général
+BUILD_MOD = RELEASE
+DEFAULT_FLAGS += -DNDEBUG
+DEFAULT_FLAGS += -O3
+DEFAULT_FLAGS += -march=native # fast permet les optis mathématiques même si moins bien dans le cas général
 else
-DEFAULT_FLAGS += -O0
+BUILD_MOD = DEBUG
+DEFAULT_FLAGS += -O0 -fsanitize=address,leak -g3
+LDFLAGS += -fsanitize=address,leak
 endif
 
+# Récupération des données nécessaires à la construction des binaires
 ELF = $(BIN_DIR)/$(ELF_NAME)
-SRC = $(foreach e,$(EXT_TO_COMPILE),$(shell find . -name "*.$(e)"))
+SRC = $(foreach e,$(EXT_TO_COMPILE),$(shell find ./$(SRC_DIR)/ -name "*.$(e)"))
 SRC := $(SRC:./%=%)
-OBJ = $(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
+INC = $(foreach e,$(EXT_INCLUDES),$(shell find ./$(INC_DIR)/ -name "*.$(e)"))
+INC := $(INC:./%=%)
+OBJ = $(SRC)
+OBJ := $(OBJ:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 OBJ := $(OBJ:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
 LIB = $(wildcard $(LIB_DIR)/*.a)
+ifdef TFILES
+TESTS = $(foreach t,$(TFILES),$(shell find ./$(TEST_DIR)/ -name "$(t)"))
+else
+TESTS = $(foreach e,$(EXT_TO_COMPILE),$(shell find ./$(TEST_DIR)/ -name "*.test.$(e)"))
+endif
+TESTS := $(TESTS:./%=%)
+TESTS := $(TESTS:$(TEST_DIR)/%.test.cpp=$(TESTS_BUILD)/%.cpp.exe)
+TESTS := $(TESTS:$(TEST_DIR)/%.test.c=$(TESTS_BUILD)/%.c.exe)
+TESTS_OBJ = $(filter-out %/main.o, $(OBJ))
+
+.phony: all
+all: $(ELF)
+
+.phony: test
+test: $(LINKER_SCRIPT) $(TESTS) | $(TESTS_BUILD)
+	@echo "Compiling all tests ($(BUILD_MOD))"
+	$(foreach t, $(TESTS), ./$(t);)
+
+.phony: run
+run: $(ELF)
+	$(ELF)
+
+$(TESTS_BUILD)/%.cpp.exe: $(TEST_DIR)/%.test.cpp $(TESTS_OBJ) | $(TESTS_BUILD) $(TESTS_EXECUTION_DIR)
+	@mkdir -p $(dir $@)
+	$(CPPC) $(LINKER_SCRIPT) $(DEFAULT_FLAGS) $< -o $@ $(TESTS_OBJ) $(CPPFLAGS) $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) $(LDFLAGS)
+
+$(TESTS_BUILD)/%.c.exe: $(TEST_DIR)/%.test.c $(TESTS_OBJ) | $(TESTS_BUILD) $(TESTS_EXECUTION_DIR)
+	@mkdir -p $(dir $@)
+	$(CC) $(LINKER_SCRIPT) $(DEFAULT_FLAGS) $< -o $@ $(TESTS_OBJ) $(CFLAGS) $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) $(LDFLAGS)
+
 
 $(ELF): $(OBJ) $(LINKER_SCRIPT) | $(BIN_DIR)
-	$(CPPC) $(LINKER_SCRIPT) -o $@ $(OBJ) $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) -fno-pie -no-pie # $(LIB)
+	@echo "Building ELF file as '$@' ($(BUILD_MOD))"
+	$(CPPC) $(LINKER_SCRIPT) -o $@ $(OBJ) $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) $(LDFLAGS)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
 	@mkdir -p $(dir $@)
@@ -75,38 +121,62 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp | $(OBJ_DIR)
 	@mkdir -p $(dir $@)
 	$(CPPC) $(DEFAULT_FLAGS) -c $< -o $@ $(CPPFLAGS)
 
+$(BUILD_ROOT):
+	mkdir -p $@
+
 $(BIN_DIR):
 	mkdir -p $@
 
 $(OBJ_DIR):
 	mkdir -p $@
 
-$(LINKER_SCRIPT): $(LD_DIR)/$(LINKER_SCRIPT_TEMPLATE)
+$(TESTS_BUILD):
+	mkdir -p $@
+
+$(TESTS_EXECUTION_DIR):
+	mkdir -p $@
+
+$(LINKER_SCRIPT): $(LD_DIR)/$(LINKER_SCRIPT_TEMPLATE) | $(BUILD_ROOT)
 	$(CPREPROC) -xc -I$(INC_DIR) $(LD_DIR)/$(LINKER_SCRIPT_TEMPLATE) -o $(LINKER_SCRIPT)
 
-.phony: all
-all: $(ELF)	
+.phony: format
+format:
+	clang-format $(SRC) $(INC) -i
 
-.phony: release
-release:
-	@echo $(TEST)
-	make "BUILD=release"
 
-.phony: debug
-debug:
-	make "BUILD=debug"
-
+.phony: help
+help:
+	@echo "OPTIONS :"
+	@echo "- BUILD=(debug|release) : specify if compiling must be in debug of release mode, default is 'debug'"
+	@echo "Commands :"
+	@echo "- run : compile and run the executable"
+	@echo "- clean : clean (no shit !?) your compiled code to get only the sources"
+	@echo "- genstaticlib : generate a library from your project code as '$(BIN_DIR)/$(LIB_NAME).a'"
+	@echo "- help : display this (hopefully) helping message"
+	@echo "- count : count the number of lines of your project, just to show off in front of 'friends' because you have none."
+	@echo "EXAMPLES :"
+	@echo "- make test"
+	@echo "- make run BUILD=release"
+	@echo "- make genstaticlib BUILD=release"
+	@echo "- make clean"
 .phony: clean
 clean:
-	@$(RM) -rv $(BIN_DIR) $(OBJ_DIR) $(LINKER_SCRIPT)
+	@echo "Cleaning build artifacts of the '$(BUILD_ROOT)' directory"
+	@$(RM) -rf $(BUILD_ROOT)
 
 .phony: count
 count: # Pour le fun
-	@find . -name "" $(foreach e,$(EXT_TO_COMPILE) $(EXT_OTHERS), -or -name "*.$(e)") | xargs wc -l | awk 'BEGIN {total = 0;}{if (NF == 2 && $$2 == "total") total += $$1;} END {print "Total lines count : " total}'
+	@echo "Considered files extensions are : $(EXT_TO_COMPILE) $(EXT_OTHERS) $(EXT_INCLUDES)"
+	@find . -name "" $(foreach e,$(EXT_TO_COMPILE) $(EXT_OTHERS) $(EXT_INCLUDES), -or -name "*.$(e)") | xargs wc -l | awk 'BEGIN {total = 0;}{if (NF == 2 && $$2 == "total") total += $$1;} END {print "Total lines count : " total}'
 
-.phony: genlib
-genlib: 	$(OBJ) | $(BIN_DIR)
+.phony: genstaticlib
+genstaticlib: $(OBJ) | $(BIN_DIR)
 	@ar rcs $(BIN_DIR)/$(LIB_NAME).a $^
-	@echo "Generating library $(LIB_NAME).a"
+	@echo "Generating static library $(LIB_NAME).a ($(BUILD_MOD))"
+
+.phony: gendynlib
+gendynlib: $(OBJ) | $(BIN_DIR)
+	$(CC) -shared -o $(BIN_DIR)/$(LIB_NAME).so $^
+	@echo "Generating dynamic library $(LIB_NAME).so ($(BUILD_MOD))"
 
 -include $(OBJ:.o=.d)
