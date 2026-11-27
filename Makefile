@@ -41,7 +41,7 @@ CFLAGS = -masm=intel -mfpmath=sse  -mfma -m64 # Y a les extensions MMX, SSE1, SS
 CFLAGS += -mmmx -msse -msse2 -mavx2 # extensions d'instructions SIMD sur les flottants
 CFLAGS += -mrdrnd -mrdseed # extensions pour les générations aléatoires physiques
 
-CPPFLAGS = -std=c++23 -masm=intel -mfpmath=sse  -mfma -m64 # Y a les extensions MMX, SSE1, SSE2 et AVX
+CPPFLAGS = -std=c++26 -freflection -masm=intel -mfpmath=sse  -mfma -m64 # Y a les extensions MMX, SSE1, SSE2 et AVX
 CPPFLAGS += -mmmx -msse -msse2 -mavx2 # extensions d'instructions SIMD sur les flottants
 CPPFLAGS += -mrdrnd -mrdseed # extensions pour les générations aléatoires physiques
 
