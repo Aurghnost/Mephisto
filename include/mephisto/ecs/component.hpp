@@ -1,0 +1,43 @@
+#ifndef _MEPHISTO_ECS_COMPONENT_H_INCLUDED 
+#define _MEPHISTO_ECS_COMPONENT_H_INCLUDED
+
+#include <bitset>
+#include <vector>
+#include <cstdint>
+
+#include "mephisto/ecs/component.fwd.hpp"
+#include "mephisto/ecs/types.fwd.hpp"
+
+namespace mephisto {
+	class ComponentTag {
+	public:
+		using Size = ComponentTagSize;
+		ComponentTag(TypeId tip);
+		~ComponentTag() {}
+
+		static constexpr int max_bits = 8 * sizeof(Size);
+		static constexpr int max = 1 << max_bits;
+
+		uint8_t value() const;
+		static TypeId get(ComponentTag ctag);
+		static TypeId get(ComponentTag::Size ctag);
+		operator Size() const;
+	private:
+		/**
+		 * Each component type is registered in the _registered buffer
+		 * and is identified by the address of his TypeInfo
+		 */
+		inline static std::vector<TypeId> _registered{};
+		Size _value;
+	};
+
+}
+
+template<>
+struct std::hash<mephisto::ComponentTag> {
+	std::size_t operator()(const mephisto::ComponentTag& ctag) const noexcept {
+		return ctag.value();
+	}
+};
+
+#endif

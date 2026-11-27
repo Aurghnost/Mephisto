@@ -1,0 +1,33 @@
+#include "mephisto/ecs/component.hpp"
+#include "mephisto/ecs/types.hpp"
+
+using namespace mephisto;
+
+ComponentTag::ComponentTag(TypeId tip) {
+	TypeInfo * ti = tip.get();
+	if (ti->tag.has_value()) {
+		_value = ti->tag.value();
+		return;
+	}
+	if (ComponentTag::_registered.size() == 1 << max_bits) {
+		throw std::range_error("Maximum components count has been reached.");
+	}
+	ComponentTag::_registered.push_back(tip);
+	ti->tag = ComponentTag::_registered.size()-1;
+	_value = ti->tag.value();
+}
+ComponentTag::Size ComponentTag::value() const {
+	return _value;
+}
+
+TypeId ComponentTag::get(ComponentTag ctag) {
+	return _registered[ctag];
+}
+
+TypeId ComponentTag::get(ComponentTag::Size ctag) {
+	return _registered[ctag];
+}
+
+ComponentTag::operator ComponentTag::Size() const {
+	return _value;
+}
