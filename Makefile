@@ -1,6 +1,7 @@
 # $(VERBOSE).SILENT:
 SRC_DIR=src
 INC_DIR=include
+MODS_DIR=modules
 TEST_DIR=test
 LD_DIR=ldscripts
 LIB_DIR=lib
@@ -30,8 +31,9 @@ LINKER_SCRIPT_TEMPLATE=link.template.ld
 LINKER_SCRIPT = $(BUILD_ROOT)/link.ld
 
 # Extensions
-EXT_TO_COMPILE = c cpp
-EXT_OTHERS = h hpp tpp json frag vert geom tesc tese comp glsl
+EXT_TO_COMPILE = c cpp 
+EXT_MODULES = cppm
+EXT_OTHERS = cppm h hpp tpp json frag vert geom tesc tese comp glsl
 
 # Librairies à ajouter au projet
 LDLIBS = xcb xcb-sync xcb-xkb vulkan
@@ -41,7 +43,7 @@ CFLAGS = -masm=intel -mfpmath=sse  -mfma -m64 # Y a les extensions MMX, SSE1, SS
 CFLAGS += -mmmx -msse -msse2 -mavx2 # extensions d'instructions SIMD sur les flottants
 CFLAGS += -mrdrnd -mrdseed # extensions pour les générations aléatoires physiques
 
-CPPFLAGS = -std=c++26 -freflection -masm=intel -mfpmath=sse  -mfma -m64 # Y a les extensions MMX, SSE1, SSE2 et AVX
+CPPFLAGS = -std=c++26 -freflection -fmodules-ts # -masm=intel -mfpmath=sse  -mfma -m64 # Y a les extensions MMX, SSE1, SSE2 et AVX
 CPPFLAGS += -mmmx -msse -msse2 -mavx2 # extensions d'instructions SIMD sur les flottants
 CPPFLAGS += -mrdrnd -mrdseed # extensions pour les générations aléatoires physiques
 
@@ -52,7 +54,7 @@ CPPFLAGS += -mrdrnd -mrdseed # extensions pour les générations aléatoires phy
 PRECOMPILED_MACROS = -D__PROJECT_DIRECTORY__=\"$(shell pwd)\"
 
 DEFAULT_FLAGS = -Wall -Wextra -Wconversion -Wno-unused-parameter -Wno-unused-function -Wno-sign-conversion -Wdouble-promotion
-DEFAULT_FLAGS += -I$(INC_DIR) -I$(TEMPLATE_DIR) $(foreach i, $(GLOBAL_INCLUDES), -include $(i))
+DEFAULT_FLAGS += -I$(INC_DIR) -I$(TEMPLATE_DIR) -I$(MODS_DIR) $(foreach i, $(GLOBAL_INCLUDES), -include $(i))
 DEFAULT_FLAGS += $(PRECOMPILED_MACROS)
 DEFAULT_LDLIBS = # Rien pour l'instant...
 
@@ -70,14 +72,25 @@ endif
 
 # Récupération des données nécessaires à la construction des binaires
 ELF = $(BIN_DIR)/$(ELF_NAME)
-SRC = $(foreach e,$(EXT_TO_COMPILE),$(shell find ./$(SRC_DIR)/ -name "*.$(e)"))
-SRC := $(SRC:./%=%)
+
 INC = $(foreach e,$(EXT_INCLUDES),$(shell find ./$(INC_DIR)/ -name "*.$(e)"))
 INC := $(INC:./%=%)
-OBJ = $(SRC)
+
+SRC = $(foreach e,$(EXT_TO_COMPILE),$(shell find ./$(SRC_DIR)/ -name "*.$(e)"))
+SRC := $(SRC:./%=%)
+
+MODS = $(foreach e,$(EXT_MODULES),$(shell find ./$(MODS_DIR)/ -name "*.$(e)"))
+MODS := $(MODS:./%=%)
+
+MODS_OBJ = $(MODS)
+MODS_OBJ := $(MODS_OBJ:$(MODS_DIR)/%.cppm=$(OBJ_DIR)/%.interface.o)
+
+OBJ = $(SRC) 
 OBJ := $(OBJ:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 OBJ := $(OBJ:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
+
 LIB = $(wildcard $(LIB_DIR)/*.a)
+
 ifdef TFILES
 TESTS = $(foreach t,$(TFILES),$(shell find ./$(TEST_DIR)/ -name "$(t)"))
 else
@@ -86,6 +99,7 @@ endif
 TESTS := $(TESTS:./%=%)
 TESTS := $(TESTS:$(TEST_DIR)/%.test.cpp=$(TESTS_BUILD)/%.cpp.exe)
 TESTS := $(TESTS:$(TEST_DIR)/%.test.c=$(TESTS_BUILD)/%.c.exe)
+
 TESTS_OBJ = $(filter-out %/main.o, $(OBJ))
 
 .phony: all
@@ -100,16 +114,16 @@ test: $(LINKER_SCRIPT) $(TESTS) | $(TESTS_BUILD)
 run: $(ELF)
 	$(ELF)
 
-$(TESTS_BUILD)/%.cpp.exe: $(TEST_DIR)/%.test.cpp $(TESTS_OBJ) | $(TESTS_BUILD) $(TESTS_EXECUTION_DIR)
+$(TESTS_BUILD)/%.cpp.exe: $(TEST_DIR)/%.test.cpp $(MODS_OBJ) $(TESTS_OBJ) | $(TESTS_BUILD) $(TESTS_EXECUTION_DIR)
 	@mkdir -p $(dir $@)
 	$(CPPC) $(LINKER_SCRIPT) $(DEFAULT_FLAGS) $< -o $@ $(TESTS_OBJ) $(CPPFLAGS) $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) $(LDFLAGS)
 
-$(TESTS_BUILD)/%.c.exe: $(TEST_DIR)/%.test.c $(TESTS_OBJ) | $(TESTS_BUILD) $(TESTS_EXECUTION_DIR)
+$(TESTS_BUILD)/%.c.exe: $(TEST_DIR)/%.test.c $(MODS_OBJ) $(TESTS_OBJ) | $(TESTS_BUILD) $(TESTS_EXECUTION_DIR)
 	@mkdir -p $(dir $@)
 	$(CC) $(LINKER_SCRIPT) $(DEFAULT_FLAGS) $< -o $@ $(TESTS_OBJ) $(CFLAGS) $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) $(LDFLAGS)
 
 
-$(ELF): $(OBJ) $(LINKER_SCRIPT) | $(BIN_DIR)
+$(ELF): $(MODS_OBJ) $(OBJ) $(LINKER_SCRIPT) | $(BIN_DIR)
 	@echo "Building ELF file as '$@' ($(BUILD_MOD))"
 	$(CPPC) $(LINKER_SCRIPT) -o $@ $(OBJ) $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) $(LDFLAGS)
 
@@ -120,6 +134,10 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp | $(OBJ_DIR) 
 	@mkdir -p $(dir $@)
 	$(CPPC) $(DEFAULT_FLAGS) -c $< -o $@ $(CPPFLAGS)
+
+$(OBJ_DIR)/%.interface.o: $(MODS_DIR)/%.cppm | $(OBJ_DIR) 
+	@mkdir -p $(dir $@)
+	$(CPPC) $(DEFAULT_FLAGS) -x c++ -c $< -o $@ $(CPPFLAGS)
 
 $(BUILD_ROOT):
 	mkdir -p $@
@@ -171,7 +189,7 @@ count: # Pour le fun
 
 .phony: genstaticlib
 genstaticlib: $(OBJ) | $(BIN_DIR)
-	@ar rcs $(BIN_DIR)/$(LIB_NAME).a $^
+	ar rcs $(BIN_DIR)/$(LIB_NAME).a $^
 	@echo "Generating static library $(LIB_NAME).a ($(BUILD_MOD))"
 
 .phony: gendynlib
