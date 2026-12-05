@@ -19,6 +19,8 @@ namespace mephisto {
 				set(ct);
 			}
 		}
+
+		friend std::ostream & operator<<(std::ostream& out, const ComponentsSet& cs);
 	private:
 		template <typename T>
 		void add_component() {
@@ -27,6 +29,8 @@ namespace mephisto {
 			set(tag);
 		}
 	};
+
+	std::ostream & operator<<(std::ostream& out, const ComponentsSet& cs);
 }
 
 template<>

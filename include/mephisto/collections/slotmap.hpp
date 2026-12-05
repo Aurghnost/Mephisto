@@ -2,6 +2,9 @@
 #define _MEPHISTO_COLLECTIONS_SLOTMAP_HPP_INCLUDED
 
 #include <cstdint>
+#include <ostream>
+#include <functional>
+#include <memory>
 
 namespace mephisto {
 	/**
@@ -11,24 +14,29 @@ namespace mephisto {
 	 *
 	 * Free slots are stored in a linked list inside the slot buffer, 
 	 * The slot map has a limit index allowing not to initialize all buffer elements.
-	 */
+	 */ 
 	class SlotMap {
 	public:
-		using Index = uint32_t;
+		using Index = uint64_t;
+		using Version = uint32_t;
 		struct Slot {
 			bool used;
 			union {
 				Index indice;
 				Index next;
 			};
-			uint32_t version;
+			Version version;
+
+			bool operator==(const Slot &other) const {
+				return used == other.used && version == other.version && indice == other.indice;
+			}
 		};
 
-		SlotMap(uint32_t capacity);
+		SlotMap(std::size_t capacity);
 		~SlotMap();
 
 		//! Is true iff the specified slot is in the map
-		bool mem(Slot e) const;
+		bool mem(Slot e) const noexcept;
 
 		//! Add a slot to the slotmap and returns it
 		Slot add();
@@ -37,14 +45,24 @@ namespace mephisto {
 		void remove(Slot e);
 
 		//! Returns the slot map's number of elements/cardinal
-		uint32_t size() const;
+		std::size_t size() const noexcept;
 
+	friend std::ostream &operator<<(std::ostream & out, const Slot& e);
 	private:
-		uint32_t _card;
-		uint32_t _capacity; //! Capacity of the slot buffer
+		std::size_t _card;
+		std::size_t _capacity; //! Capacity of the slot buffer
 		Index _limit; //! Index of the last used slot ever
 		Index _hd; //! Head of the free slots linked list
-		Slot * _buffer; //! Contains all slots, is an array of size _capacity
+		std::unique_ptr<Slot[]> _buffer; //! Contains all slots, is an array of size _capacity
 	};
+
+	std::ostream &operator<<(std::ostream & out, const SlotMap::Slot&e);
 }
+
+template <>
+struct std::hash<mephisto::SlotMap::Slot> {
+	std::size_t operator()(const mephisto::SlotMap::Slot& s) const noexcept {
+		return std::hash<mephisto::SlotMap::Index>{}(s.indice) ^ std::hash<mephisto::SlotMap::Version>{}(s.version);
+	}
+};
 #endif

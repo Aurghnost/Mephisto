@@ -26,7 +26,10 @@ namespace mephisto {
 
 		TypeInfo(const TypeInfo& ti);
 		TypeInfo(const TypeInfo&& ti);
+
+		friend std::ostream& operator<<(std::ostream &out, const TypeInfo& ti);
 	};
 }
+
 
 #endif

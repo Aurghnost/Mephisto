@@ -1,6 +1,5 @@
 #include "mephisto/tests/unittest.hpp"
 
-
 using namespace mephisto;
 
 Unittest::Unittest() :  _test_index(0), _tests{} {
@@ -23,13 +22,13 @@ void Unittest::add_test(const char * testname, test_proc_t t) {
 	_tests.push_back(TestContext(testname, t));
 }
 
-void Unittest::assert(bool expr, std::source_location sl) {
+void Unittest::assert_succ(bool expr, std::source_location sl) {
 	TestContext &tc = _tests[_test_index];
 	tc.asserts_context.push_back(AssertContext(expr, sl));
 }
 
 void Unittest::assert_fail(bool expr, std::source_location sl) {
-	assert(!expr, sl);
+	assert_succ(!expr, sl);
 }
 
 void Unittest::run() {

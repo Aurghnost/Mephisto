@@ -19,3 +19,8 @@ TypeInfo::TypeInfo(const TypeInfo&& ti) :
 	size(ti.size),
 	align(ti.align)
 {}
+
+std::ostream& operator<<(std::ostream &out, const TypeInfo& ti) {
+	out << ti.name << ":" << ti.tag.value() << "[" << ti.size << "|" << ti.align << "]";
+	return out;
+}

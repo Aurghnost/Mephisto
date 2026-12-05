@@ -4,21 +4,19 @@
 
 using namespace mephisto;
 
-SlotMap::SlotMap(uint32_t capacity) 
+SlotMap::SlotMap(std::size_t capacity) 
 	: _card(0),
 	_capacity(capacity),
 	_limit(0),
-	_hd(0)
+	_hd(0),
+	_buffer(new Slot[_capacity])
 {
-	_buffer = new Slot[_capacity];
 	_buffer[0].next = 1;
 }
-SlotMap::~SlotMap() {
-	delete[] _buffer;
-}
+SlotMap::~SlotMap() {}
 
 //! Is true iff the specified slot is in the map
-bool SlotMap::mem(SlotMap::Slot e) const {
+bool SlotMap::mem(SlotMap::Slot e) const noexcept {
 	if (!e.used) {
 		return false;
 	}
@@ -52,6 +50,9 @@ SlotMap::Slot SlotMap::add() {
 //! Removes a slot from the slotmap
 void SlotMap::remove(SlotMap::Slot e) {
 	SlotMap::Slot &s = _buffer[e.indice];
+	if (!s.used) {
+		throw std::domain_error("Trying to remove a not existing slot");
+	}
 	s = {
 		.used = false,
 		.next = _hd,
@@ -61,6 +62,10 @@ void SlotMap::remove(SlotMap::Slot e) {
 	_card--;
 }
 
-uint32_t SlotMap::size() const {
+std::size_t SlotMap::size() const noexcept{
 	return _card;
+}
+std::ostream &mephisto::operator<<(std::ostream&out, mephisto::SlotMap::Slot const&e) {
+	out << "(" << e.indice << "." << e.version << ")";
+	return out;
 }

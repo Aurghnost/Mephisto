@@ -5,7 +5,7 @@
 using namespace mephisto;
 
 void basics(Unittest & unit) {
-	SlotMap sm(2500000000);
+	SlotMap sm(1000000000);
 	unit.assert_is_equal<size_t>(sm.size(), 0);
 
 	SlotMap::Slot s1 = sm.add();

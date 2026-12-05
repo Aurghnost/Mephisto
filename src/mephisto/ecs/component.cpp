@@ -16,7 +16,7 @@ ComponentTag::ComponentTag(TypeId tip) {
 	ti->tag = ComponentTag::_registered.size()-1;
 	_value = ti->tag.value();
 }
-ComponentTag::Size ComponentTag::value() const {
+ComponentTag::Value ComponentTag::value() const {
 	return _value;
 }
 
@@ -24,10 +24,10 @@ TypeId ComponentTag::get(ComponentTag ctag) {
 	return _registered[ctag];
 }
 
-TypeId ComponentTag::get(ComponentTag::Size ctag) {
+TypeId ComponentTag::get(ComponentTag::Value ctag) {
 	return _registered[ctag];
 }
 
-ComponentTag::operator ComponentTag::Size() const {
+ComponentTag::operator ComponentTag::Value() const {
 	return _value;
 }
