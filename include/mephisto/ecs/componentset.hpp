@@ -5,38 +5,40 @@
 #include "mephisto/ecs/component.hpp"
 
 namespace mephisto {
-	class ComponentsSet : public std::bitset<ComponentTag::max> {
-	public:
-		template <typename... Args>
-		ComponentsSet(std::type_identity<Args>...) {
-			(add_component<Args>(), ...);
-		}
-
-		ComponentsSet(std::initializer_list<ComponentTag> l) 
-			: std::bitset<ComponentTag::max>() 
-		{
-			for (ComponentTag ct : l) {
-				set(ct);
+	namespace ecs {
+		class ComponentsSet : public std::bitset<ComponentTag::max> {
+		public:
+			template <typename... Args>
+			ComponentsSet(std::type_identity<Args>...) {
+				(add_component<Args>(), ...);
 			}
-		}
 
-		friend std::ostream & operator<<(std::ostream& out, const ComponentsSet& cs);
-	private:
-		template <typename T>
-		void add_component() {
-			TypeId ti = TypeInfo::from<T>();
-			ComponentTag tag(ti);
-			set(tag);
-		}
-	};
+			ComponentsSet(std::initializer_list<ComponentTag> l) 
+				: std::bitset<ComponentTag::max>() 
+			{
+				for (ComponentTag ct : l) {
+					set(ct);
+				}
+			}
 
-	std::ostream & operator<<(std::ostream& out, const ComponentsSet& cs);
+			friend std::ostream & operator<<(std::ostream& out, const ComponentsSet& cs);
+		private:
+			template <typename T>
+			void add_component() {
+				TypeId ti = TypeInfo::from<T>();
+				ComponentTag tag(ti);
+				set(tag);
+			}
+		};
+
+		std::ostream & operator<<(std::ostream& out, const ComponentsSet& cs);
+	}
 }
 
 template<>
-struct std::hash<mephisto::ComponentsSet> {
-	std::size_t operator()(const mephisto::ComponentsSet& cset) const noexcept {
-		return std::hash<std::bitset<mephisto::ComponentTag::max>>{}(cset);
+struct std::hash<mephisto::ecs::ComponentsSet> {
+	std::size_t operator()(const mephisto::ecs::ComponentsSet& cset) const noexcept {
+		return std::hash<std::bitset<mephisto::ecs::ComponentTag::max>>{}(cset);
 	}
 };
 

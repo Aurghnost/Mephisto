@@ -2,9 +2,12 @@
 #include <cstring>
 
 using namespace mephisto;
+using namespace ecs;
 
 // Archetypes impl
-Archetypes::Archetypes() {
+Archetypes::Archetypes() :
+	_id_pool(Archetypes::max)
+{
 	add(ComponentsSet{});
 }
 Archetypes::~Archetypes() {}
@@ -14,18 +17,62 @@ Archetype* Archetypes::add(const ComponentsSet& tagset) {
 		return &_nodes[tagset];
 	}
 	
+	Archetypes::Id id = _id_pool.add();
+
 	// archetype construction:
-	auto p = _nodes.try_emplace(tagset, _nodes, tagset); 
+	auto p = _nodes.try_emplace(tagset, id, tagset); 
 
 	Archetype* arch = &(*p.first).second;
 
-	// adding reverse graph arcs:
-	add_reverse_edges(arch);
+	_archetypes[id.indice] = arch;
+	
+	for (std::size_t ctag_i = 0; ctag_i < ComponentTag::max; ctag_i++) {
+		ComponentTag::Value ctag = static_cast<ComponentTag::Value>(ctag_i);
+
+		if (tagset.test(ctag)) {
+			_components_map[ctag].set(id.indice);
+		}
+	}
+
 	return arch;
+}
+
+void Archetypes::remove(const ComponentsSet& tagset) {
+	if (!_nodes.contains(tagset)) {
+		return;
+	}
+
+	Archetype& arch = _nodes[tagset];
+
+
+	for (std::size_t ctag_i = 0; ctag_i < ComponentTag::max; ctag_i++) {
+		ComponentTag::Value ctag = static_cast<ComponentTag::Value>(ctag_i);
+
+		if (tagset.test(ctag)) {
+			_components_map[ctag].set(arch._id.indice, false);
+		}
+	}
+
+	_archetypes[arch._id.indice] = nullptr;
+	_id_pool.remove(arch._id);
 }
 
 Archetype* Archetypes::get(const ComponentsSet& tagset) {
 	return &_nodes[tagset];
+}
+
+Archetype* Archetypes::get(Archetypes::Id id) {
+	return _archetypes[id.indice];
+}
+
+std::vector<Archetype*> Archetypes::get(const std::bitset<Archetypes::max>& archs_ids) {
+	std::vector<Archetype*> v;
+	for (Archetypes::Id::Index id = 0; id < Archetypes::max; id++) {
+		if (archs_ids.test(id)) {
+			v.emplace_back(_archetypes[id]);
+		}
+	}
+	return v;
 }
 
 bool Archetypes::contains(const ComponentsSet& tagset) {
@@ -36,64 +83,14 @@ std::size_t Archetypes::size() const {
 	return _nodes.size();
 }
 
-void Archetypes::add_reverse_edges(Archetype* base_node) {
-	for (std::size_t ctag_i = 0; ctag_i < ComponentTag::max; ctag_i++) {
-		ComponentTag::Value ctag = static_cast<ComponentTag::Value>(ctag_i);
-		ArchetypeEdge e = base_node->_edges[ctag];
-		Archetype* arch = e.in ? e.remove : e.add;
-		if (arch != nullptr) {
-			arch->_edges[ctag] = ArchetypeEdge{
-				.remove = base_node,
-				.in = !e.in
-			};
-		}
-	}
-}
-
-Archetypes::Iterator::Iterator(Archetype* current) : 
-	_current(current) 
-{
-	if (current == nullptr) {
-		return;
-	}
-	_visited.emplace(_current);
-	for (std::size_t ctag_i = 0; ctag_i < ComponentTag::max; ctag_i++) {
-		ComponentTag::Value ctag = static_cast<ComponentTag::Value>(ctag_i);
-		ArchetypeEdge edge = _current->edge(ctag);
-		if (!edge.in && edge.add != nullptr) {
-			_stack.push_back(edge.add);
-		}
-	}
-};
-
-Archetypes::Iterator& Archetypes::Iterator::operator++() {
-	_current = _stack.empty() ? nullptr : _stack.back();
-	if (_current == nullptr) {
-		return *this;
-	}
-	_stack.pop_back();
-	for (;not _stack.empty() && _visited.contains(_current); _stack.pop_back()) {
-		_current = _stack.back();
-	}
-	if (_current == nullptr) {
-		return *this;
-	}
-	for (std::size_t ctag_i = 0; ctag_i < ComponentTag::max; ctag_i++) {
-		ComponentTag::Value ctag = static_cast<ComponentTag::Value>(ctag_i);
-		ArchetypeEdge edge = _current->edge(ctag);
-		if (!edge.in && edge.add != nullptr && !_visited.contains(edge.add)) {
-			_stack.push_back(edge.add);
-		}
-	}
-	return *this;
-}
 
 
 // Archetype impl
-Archetype::Archetype(Archetypes::Graph& nodes, ComponentsSet cs) :
+Archetype::Archetype(Archetypes::Id id, ComponentsSet cs) :
+	tagset(cs),
 	_size(0),
 	_col_count(0),
-	tagset(cs)
+	_id(id)
 {
 	for (std::size_t ctag_i = 0; ctag_i < ComponentTag::max; ctag_i++) {
 		ComponentTag::Value ctag = static_cast<ComponentTag::Value>(ctag_i);
@@ -104,23 +101,7 @@ Archetype::Archetype(Archetypes::Graph& nodes, ComponentsSet cs) :
 					ComponentTag::get(ctag).get()->size
 			);
 			_col_count++;
-
-			cs.set(ctag, false);
-			auto search = nodes.find(cs);
-			cs.set(ctag, true);
-			_edges[ctag] = ArchetypeEdge{
-				.remove = (search == nodes.end() ? nullptr : &search->second), 
-				.in = true,
-			};
-		} else {
-			cs.set(ctag, true);
-			auto search = nodes.find(cs);
-			cs.set(ctag, false);
-			_edges[ctag] = ArchetypeEdge{
-				.add = (search == nodes.end() ? nullptr : &search->second), 
-				.in = false,
-			};
-		}
+		} 
 	}
 }
 
@@ -178,7 +159,7 @@ void Archetype::set(Archetype::Table::Id entry, ComponentTag::Value ctag, void *
 	memcpy(obj, data_ptr, data_size);
 }
 
-std::ostream & mephisto::operator<<(std::ostream& out, const Archetypes& graph) {
+std::ostream & mephisto::ecs::operator<<(std::ostream& out, const Archetypes& graph) {
 	out << "Size: " << graph._nodes.size() << std::endl;
 	for (const auto& [tagset, arch] : graph._nodes) {
 		out << arch;
@@ -187,15 +168,7 @@ std::ostream & mephisto::operator<<(std::ostream& out, const Archetypes& graph) 
 	return out;
 }
 
-std::ostream & mephisto::operator<<(std::ostream& out, const Archetype& arch) {
+std::ostream & mephisto::ecs::operator<<(std::ostream& out, const Archetype& arch) {
 	out << "Node(" << arch.tagset << "|" << &arch << ")" << std::endl;
-	for (std::size_t ctag_i = 0; ctag_i < ComponentTag::max; ctag_i++) {
-		ComponentTag::Value ctag = static_cast<ComponentTag::Value>(ctag_i);
-		ArchetypeEdge e = arch._edges[ctag];
-		Archetype* to = e.in ? e.remove : e.add;
-		if (to != nullptr) {
-			out << ctag << " ->" << (e.in ? "- " : "+ ") << to->tagset << std::endl;
-		}
-	}
 	return out;
 }

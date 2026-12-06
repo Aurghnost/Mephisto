@@ -9,6 +9,7 @@
 #include "../../test_types.hpp"
 
 using namespace mephisto; 
+using namespace ecs;
 
 void registering(Unittest &unit) {
 	TypeId ti = TypeInfo::from<TestDS>();

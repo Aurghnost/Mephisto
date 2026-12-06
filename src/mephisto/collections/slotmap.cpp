@@ -26,7 +26,7 @@ bool SlotMap::mem(SlotMap::Slot e) const noexcept {
 
 //! Add a slot to the slotmap and returns it
 SlotMap::Slot SlotMap::add() {
-	SlotMap::Index new_index = _hd;
+	SlotMap::Slot::Index new_index = _hd;
 	if (new_index >= _capacity) {
 		throw std::length_error("Capacity exceeded");
 	}

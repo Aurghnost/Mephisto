@@ -16,7 +16,7 @@ void basics(Unittest & unit) {
 	unit.assert_is_equal<size_t>(sm.size(), 0);
 
 	SlotMap::Slot s2 = sm.add();
-	unit.assert_is_equal<SlotMap::Index>(s1.indice,s2.indice);
+	unit.assert_is_equal<SlotMap::Slot::Index>(s1.indice,s2.indice);
 
 	unit.assert_fail(sm.mem(s1));
 	unit.assert(sm.mem(s2));

@@ -1,6 +1,7 @@
 #include "mephisto/ecs/types.hpp"
 
 using namespace mephisto;
+using namespace ecs;
 
 TypeInfo::TypeInfo(const char * name, size_t s, uint8_t align) :
 	name(name),

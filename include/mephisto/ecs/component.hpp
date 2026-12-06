@@ -9,33 +9,34 @@
 #include "mephisto/ecs/types.fwd.hpp"
 
 namespace mephisto {
-	class ComponentTag {
-	public:
-		using Value = ComponentTagSize;
-		ComponentTag(TypeId tip);
-		~ComponentTag() {}
+	namespace ecs {
+		class ComponentTag {
+		public:
+			using Value = ComponentTagSize;
+			ComponentTag(TypeId tip);
+			~ComponentTag() {}
 
-		static constexpr int max_bits = 8 * sizeof(Value);
-		static constexpr int max = 1 << max_bits;
+			static constexpr int max_bits = 8 * sizeof(Value);
+			static constexpr int max = 1 << max_bits;
 
-		uint8_t value() const;
-		static TypeId get(ComponentTag ctag);
-		static TypeId get(ComponentTag::Value ctag);
-		operator Value() const;
-	private:
-		/**
-		 * Each component type is registered in the _registered buffer
-		 * and is identified by the address of his TypeInfo
-		 */
-		inline static std::vector<TypeId> _registered{};
-		Value _value;
-	};
-
+			uint8_t value() const;
+			static TypeId get(ComponentTag ctag);
+			static TypeId get(ComponentTag::Value ctag);
+			operator Value() const;
+		private:
+			/**
+			* Each component type is registered in the _registered buffer
+			* and is identified by the address of his TypeInfo
+			*/
+			inline static std::vector<TypeId> _registered{};
+			Value _value;
+		};
+	}
 }
 
 template<>
-struct std::hash<mephisto::ComponentTag> {
-	std::size_t operator()(const mephisto::ComponentTag& ctag) const noexcept {
+struct std::hash<mephisto::ecs::ComponentTag> {
+	std::size_t operator()(const mephisto::ecs::ComponentTag& ctag) const noexcept {
 		return ctag.value();
 	}
 };

@@ -1,70 +1,47 @@
 #include "mephisto/ecs/entitymanager.hpp"
 
 using namespace mephisto;
+using namespace ecs;
 
-Entity EntityManager::add_entity() {
-	Entity e = _id_pool.add();
-	Archetype* no_cmpnts_arch = _archetypes.get(ComponentsSet{});	
+Entity EntityManager::add() {
+	Entity::Id eid = _id_pool.add();
+	Archetype* no_cmpnts_arch = archetypes.get(ComponentsSet{});	
 
-	_entities.try_emplace(e, EntityRecord{
+	_entities.try_emplace(eid, Entity::Record{
 		.arch = no_cmpnts_arch,
-		.entry = no_cmpnts_arch->add_undefined(e.indice)
+		.entry = no_cmpnts_arch->add_undefined(eid.indice)
 	});
-	return e;
+	return Entity(*this, eid);
 }
 
-Archetype * EntityManager::add_component_undefined(Entity id, ComponentTag::Value ctag) {
-	EntityRecord& rec = record(id);
-
-	ArchetypeEdge e = rec.arch->edge(ctag);
-
-	if (e.in) {
-		throw std::runtime_error("Trying to add a component to an entity already having it");
-	}
-
-	Archetype * to = e.add;
-	if (to == nullptr) { // node has to be added to the graph
-		ComponentsSet new_set = rec.arch->tagset;
-		new_set.set(ctag);
+Entity& Entity::add(ComponentTag::Value ctag) {
+	Entity::Record& rec = _em.record(_id);
 	
-		// if the graph is well constructed, arch should be a new node there, 
-		// otherwise edge should have point to it
-		Archetype* arch = _archetypes.add(new_set);
-		to = arch;
-	}
-	rec = EntityRecord{
+	ComponentsSet new_set = rec.arch->tagset;
+	new_set.set(ctag);
+
+	Archetype * to = _em.archetypes.add(new_set);	
+
+	rec = Entity::Record{
 		.arch = to,
-		.entry = to->acquire_from(*rec.arch, id.indice, ctag),
+		.entry = to->acquire_from(*rec.arch, _id.indice, ctag),
 	};
 
-	return rec.arch;
+	return *this;
 }
 
-void EntityManager::remove_component(Entity id, ComponentTag::Value ctag) {
-	EntityRecord& rec = record(id);
-	
-	ArchetypeEdge e = rec.arch->edge(ctag);
+Entity& Entity::remove(ComponentTag::Value ctag) {
+	Entity::Record& rec = _em.record(_id);
+		
+	ComponentsSet new_set = rec.arch->tagset;
+	new_set.set(ctag, false);
 
-	if (!e.in) {
-		throw std::runtime_error("Trying to remove a component to an entity which doesn't have it");
-	}
+	Archetype * to = _em.archetypes.add(new_set);	
 
-	Archetype * to = e.remove;
-	if (to == nullptr) {
-		ComponentsSet new_set = rec.arch->tagset;
-		new_set.set(ctag, false);
-		if (!new_set.none()) {
-			Archetype* arch = _archetypes.add(new_set);
-			to = arch;
-		}
-	}
-	if (to == nullptr) {
-		rec.arch = to;
-		return;
-	}
-	rec = EntityRecord{
+	rec = Entity::Record{
 		.arch = to,
-		.entry = to->acquire_from(*rec.arch, id.indice, ctag),
+		.entry = to->acquire_from(*rec.arch, _id.indice, ctag),
 	};
+	return *this;
 }
 

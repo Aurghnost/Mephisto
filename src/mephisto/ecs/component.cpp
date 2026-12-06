@@ -2,6 +2,7 @@
 #include "mephisto/ecs/types.hpp"
 
 using namespace mephisto;
+using namespace ecs;
 
 ComponentTag::ComponentTag(TypeId tip) {
 	TypeInfo * ti = tip.get();

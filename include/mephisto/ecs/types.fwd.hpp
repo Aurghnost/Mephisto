@@ -3,6 +3,8 @@
 #include <memory>
 
 namespace mephisto {
-	struct TypeInfo;
-	using TypeId = std::shared_ptr<TypeInfo>;	
+	namespace ecs {
+		struct TypeInfo;
+		using TypeId = std::shared_ptr<TypeInfo>;	
+	}
 }
