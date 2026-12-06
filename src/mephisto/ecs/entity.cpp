@@ -1,22 +1,17 @@
-#include "mephisto/ecs/entitymanager.hpp"
+#include "mephisto/ecs/entity.hpp"
+#include "mephisto/ecs/world.hpp"
 
 using namespace mephisto;
 using namespace ecs;
 
-Entity EntityManager::add() {
-	Entity::Id eid = _id_pool.add();
-	Archetype* no_cmpnts_arch = archetypes.get(ComponentsSet{});	
+Entity::Entity(World& em, Id id) :
+	_arch(em.record(_id).arch),
+	_em(em),
+	_id(id)
+{}
 
-	_entities.try_emplace(eid, Entity::Record{
-		.arch = no_cmpnts_arch,
-		.entry = no_cmpnts_arch->add_undefined(eid.indice)
-	});
-	return Entity(*this, eid);
-}
-
-Entity& Entity::add(ComponentTag::Value ctag) {
+Entity& Entity::add(ComponentTag::Value ctag) {	
 	Entity::Record& rec = _em.record(_id);
-	
 	ComponentsSet new_set = rec.arch->tagset;
 	new_set.set(ctag);
 
@@ -26,13 +21,12 @@ Entity& Entity::add(ComponentTag::Value ctag) {
 		.arch = to,
 		.entry = to->acquire_from(*rec.arch, _id.indice, ctag),
 	};
-
+	_arch = to;
 	return *this;
 }
 
-Entity& Entity::remove(ComponentTag::Value ctag) {
+Entity& Entity::remove(ComponentTag::Value ctag) {	
 	Entity::Record& rec = _em.record(_id);
-		
 	ComponentsSet new_set = rec.arch->tagset;
 	new_set.set(ctag, false);
 
@@ -42,6 +36,7 @@ Entity& Entity::remove(ComponentTag::Value ctag) {
 		.arch = to,
 		.entry = to->acquire_from(*rec.arch, _id.indice, ctag),
 	};
+	_arch = to;
 	return *this;
 }
 

@@ -30,7 +30,7 @@ Archetype* Archetypes::add(const ComponentsSet& tagset) {
 		ComponentTag::Value ctag = static_cast<ComponentTag::Value>(ctag_i);
 
 		if (tagset.test(ctag)) {
-			_components_map[ctag].set(id.indice);
+			components_map[ctag].set(id.indice);
 		}
 	}
 
@@ -49,7 +49,7 @@ void Archetypes::remove(const ComponentsSet& tagset) {
 		ComponentTag::Value ctag = static_cast<ComponentTag::Value>(ctag_i);
 
 		if (tagset.test(ctag)) {
-			_components_map[ctag].set(arch._id.indice, false);
+			components_map[ctag].set(arch._id.indice, false);
 		}
 	}
 

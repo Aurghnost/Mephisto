@@ -28,14 +28,7 @@ namespace mephisto {
 		SparseSet() = default;
 
 		template <typename U>
-		SparseSet(SparseSet<U>& source) :
-			_data(source._data),
-			_dense(source._dense),
-			_capacity(source._capacity),
-			_sparse(source._sparse),
-			_max_id(source._max_id),
-			_card(source._card)
-		{}
+		SparseSet(SparseSet<U>& source);
 
 		template <typename U>
 		operator SparseSet<U>() {
@@ -55,29 +48,34 @@ namespace mephisto {
 		T* find(Id id);
 		T* find(Id id, size_t s);
 
+		/**
+		 * Returns a reference to an element of the sparseset given it's index in the sparseset
+		 * @warning throw an out_of_range exception if index > size()
+		 */
 		T* get(std::size_t index);
 		T* get(std::size_t index, size_t s);
-	
+
+		/**
+		 * Returns the index of the given identifier
+		 * @warning throw an out_of_range exception if Id is not in the set
+		 */
 		std::size_t index(Id id);
 
 		/**
-		* Adds an element in the set
+		* Adds an element in the set with defined associated data
 		* @param id Identifier of the element, should be unique
 		* @param e Element to add in the set
 		* @note do nothing if the element is already in the set
 		*/
 		void add(Id id, T e) noexcept;
 
-		void add_undefined(Id id) noexcept {
-			if (mem(id)) {
-				return;
-			}
-
-			_dense[_card] = id;
-			_sparse[id] = _card;
-			_card++;
-		}
-
+		/**
+		 * Adds an element in the set with undefined data
+		 * @param id Identifier of the element, should be unique
+		 * @note do nothing if the element is already in the set
+		 */
+		void add_undefined(Id id) noexcept;
+		
 		/** 
 		* Removes an element of the set
 		* @return true iff the removal is effective, i.e. the element was actually in the set
@@ -87,6 +85,11 @@ namespace mephisto {
 		//! Returns the sparseset's elements count
 		size_t size() const noexcept;
 
+		/**
+		 * Iterator on the set data.
+		 * Each iteration give the next data.
+		 * @note because indexes may change when removing elements, the order is undefined
+		 */
 		class Iterator {
 			using iterator_category = std::forward_iterator_tag;
 			using difference_type = std::ptrdiff_t;

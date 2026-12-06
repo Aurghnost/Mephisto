@@ -4,9 +4,10 @@
 #include <cstdint>
 #include <functional>
 
-#include "mephisto/collections/slotmap.hpp"
 #include "mephisto/ecs/archetype.hpp"
-#include "mephisto/ecs/query.hpp"
+
+#include "mephisto/ecs/entity.fwd.hpp"
+#include "mephisto/ecs/world.fwd.hpp"
 
 namespace mephisto {
 	namespace ecs {
@@ -17,10 +18,7 @@ namespace mephisto {
 				Archetype * arch; //! Archetype which contains the entity's data
 				Archetype::Table::Id entry; //! Index of the entity's data in the archetype tables
 			};
-			Entity(EntityManager& em, Id id) :
-				_em(em),
-				_id(id)
-			{}
+			Entity(World& em, Id id);
 			~Entity() = default;
 
 			template <typename C>
@@ -40,47 +38,13 @@ namespace mephisto {
 				return _id;
 			}
 		private:
-			EntityManager& _em;
+			Archetype * _arch;
+			World& _em;
 			Id _id;
 		};
 
+		#include "mephisto/ecs/entity.tpp"
 
-		class EntityManager {
-		public:
-			EntityManager() :
-				_id_pool(1000)
-			{
-			}
-			~EntityManager() {}
-
-			Entity add_entity(ComponentsSet cset);
-
-			Entity add();
-
-			template <typename T>
-			Query<T> query();
-
-			bool mem(Entity e) const noexcept {
-				return _id_pool.mem(e.id());
-			}
-
-			std::size_t size() const noexcept {
-				return _id_pool.size();
-			}
-
-			Entity::Record& record(Entity::Id id) {
-				return _entities[id];
-			}
-
-			std::unordered_map<Entity::Id, Entity::Record>& entities() {
-				return _entities;
-			}
-
-			Archetypes archetypes;
-		private:
-			SlotMap _id_pool;
-			std::unordered_map<Entity::Id, Entity::Record> _entities;
-		};
 	}
 }
 template <>
@@ -90,6 +54,5 @@ struct std::hash<mephisto::ecs::Entity::Record> {
 	}
 };
 
-#include "mephisto/ecs/entitymanager.tpp"
 
 #endif

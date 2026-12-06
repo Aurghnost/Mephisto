@@ -8,13 +8,19 @@
 
 namespace mephisto {
 	namespace ecs {
+		/**
+		 * Stores runtime information about components types,
+		 * with a unique tag generated for each type, allowing to identify it 
+		 * across the whole program execution
+		 */
 		struct TypeInfo {
-			const char * name;
-			size_t size;
-			uint8_t align;
-			std::optional<ComponentTagSize> tag;
+			const char * name; //! type name
+			size_t size; //! type size
+			uint8_t align; //! type alignment requirement
+			std::optional<ComponentTagSize> tag; //! Tag if generated with TypeInfo::from<T>()
 			
 			TypeInfo(const char * name, size_t s, uint8_t align);
+
 			/**
 			* Returns the unique address of a TypeInfo object computed only once for the type T
 			* All following calls to from<T> will return this same address

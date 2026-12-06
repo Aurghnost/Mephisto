@@ -22,13 +22,13 @@ void Unittest::add_test(const char * testname, test_proc_t t) {
 	_tests.push_back(TestContext(testname, t));
 }
 
-void Unittest::assert_succ(bool expr, std::source_location sl) {
+void Unittest::assert(bool expr, std::source_location sl) {
 	TestContext &tc = _tests[_test_index];
 	tc.asserts_context.push_back(AssertContext(expr, sl));
 }
 
 void Unittest::assert_fail(bool expr, std::source_location sl) {
-	assert_succ(!expr, sl);
+	assert(!expr, sl);
 }
 
 void Unittest::run() {

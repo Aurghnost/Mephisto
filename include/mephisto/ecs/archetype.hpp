@@ -29,36 +29,70 @@
 namespace mephisto {
 	namespace ecs {
 		class Archetype;
-		class EntityManager;
+		/**
+		 * Archetypes is an Archetype container.
+		 * It stores the archetypes in an hash table [_nodes] for fast access
+		 * 
+		 * One important goal is, given an archetype with components set S,
+		 * to retrieve all archetypes with components set R such that R >= S.
+		 *
+		 * To achieve this goal, the used data structure is a reverted index on components tags.
+		 * To each component tag is associated the set of archetypes whose components set contains it [components_map]
+		 * The set is represented using a dense bitset [std::bitset<max>]. 
+		 * To achieve this, an identifier is assigned to each archetype using a slotmap [_id_pool]
+		 * Thus, one needs a map to get the actual Archetype given it's slotmap identifier
+		 * It's done using an array [_archetypes]
+		 *
+		 * @warning [Archetypes::max] is the maximum number of differents archetypes usable at the same time
+		 */
 		class Archetypes {
 		public:
-			friend class EntityManager;
-			using Graph = std::unordered_map<ComponentsSet, Archetype>;
+			using Graph = std::unordered_map<ComponentsSet, Archetype>; //! Hashtable data structure used to store Archetypes
 			using Id = SlotMap::Slot;
 			static constexpr int max = 64; //! Maximum number of different archetypes
 
 			Archetypes();
 			~Archetypes();
 
+			/**
+			 * Add an archetype to all archetypes, given it's components set
+			 */
 			Archetype* add(const ComponentsSet& tagset);
 
+			/**
+			 * Remove an archetype from all archetypes, given it's components set
+			 */
 			void remove(const ComponentsSet& tagset);
 
+			/** 
+			 * @return an archetype given it's componentset, nullptr if doesn't exist
+			 */
 			Archetype* get(const ComponentsSet& tagset);
+
+			/** 
+			 * @return an archetype given it's identifier, nullptr if doesn't exist
+			 */
 			Archetype* get(Archetypes::Id id);
+
+			/**
+			 * @return an array of pointers to all given archetype identifiers.
+			 * @note Non existent identifiers are ignored
+			 */
 			std::vector<Archetype*> get(const std::bitset<max>& archs_ids);
 
+			//! Is [true] iff there exists an archetype with given components set in the archetypes
 			bool contains(const ComponentsSet& tagset);
 
+			//! Number of archetypes
 			std::size_t size() const;
 
 			friend std::ostream & operator<<(std::ostream& out, const Archetypes& arch);
 
+			std::array<std::bitset<max>, ComponentTag::max> components_map; //! Map each component to all archetypes containing it
 		private:
 			SlotMap _id_pool; //! Stores the archetypes Ids with a capacity of Archetypes::max elements
 			std::array<Archetype*, max> _archetypes; //! Map each archetype Id to the real archetype
-			std::array<std::bitset<max>, ComponentTag::max> _components_map; //! Map each component to all archetypes containing it
-			Graph _nodes;
+			Graph _nodes; //! Associates to each components set it's archetype
 		}; 
 
 		class Archetype {

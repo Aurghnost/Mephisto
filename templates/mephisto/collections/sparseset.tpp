@@ -67,6 +67,17 @@ namespace mephisto {
 	}
 
 	template <typename T>
+	void SparseSet<T>::add_undefined(Id id) noexcept {
+		if (mem(id)) {
+			return;
+		}
+
+		_dense[_card] = id;
+		_sparse[id] = _card;
+		_card++;
+	}
+
+	template <typename T>
 	bool SparseSet<T>::remove(SparseSet<T>::Id id) noexcept {
 		if (!mem(id)) {
 			return false;
@@ -86,4 +97,15 @@ namespace mephisto {
 	std::size_t SparseSet<T>::size() const noexcept {
 		return _card;
 	}
+
+	template <typename T>
+	template <typename U>
+	SparseSet<T>::SparseSet(SparseSet<U>& source) :
+		_data(source._data),
+		_dense(source._dense),
+		_capacity(source._capacity),
+		_sparse(source._sparse),
+		_max_id(source._max_id),
+		_card(source._card)
+	{}
 }

@@ -26,24 +26,9 @@ namespace mephisto {
 
 		}
 
-		void run() {
-			printf("=== RUNNING BENCHMARK ===\n");
-			warmup_RDTSC();
-			steady_start = std::chrono::steady_clock::now();
-			c_start = clock();
-			func_ptr();
-			c_end = clock();
-			steady_end = std::chrono::steady_clock::now();
-		}
+		void run();
 
-		void display_results() {
-			printf("=== BENCHMARK RESULTS ===\n");
-			printf("CPU cycles : %ld, CPU time : %.3lf seconds\n", (c_end - c_start - _correctionFactor), (c_end - c_start - _correctionFactor) / (double)CLOCKS_PER_SEC);
-			printf("Correction factor %u clocks\n", _correctionFactor);
-			printf("Measurement Accuracy (in clocks) : %u\n", _accuracy);
-			std::cout << "Real time : " << std::chrono::duration<double>(steady_end - steady_start).count() << " s\n";
-			printf("=========================\n");
-		}
+		friend std::ostream& operator<<(std::ostream & out, const Benchmark& b);
 
 		private:
 			long long get_RDTSC() { // -> Adaptation d'un code de Agnes Fog
@@ -91,6 +76,7 @@ namespace mephisto {
 			void (* func_ptr)(void);
 			void (* _noopy)(void);
 	};
+	std::ostream& operator<<(std::ostream & out, const Benchmark& b);
 }
 
 #endif

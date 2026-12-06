@@ -50,7 +50,7 @@ namespace mephisto {
 			};
 
 			void add_test(const char * testname, test_proc_t t);
-			void assert_succ(bool expr, std::source_location sl = std::source_location::current());
+			void assert(bool expr, std::source_location sl = std::source_location::current());
 			void assert_fail(bool expr, std::source_location sl = std::source_location::current());
 
 			template <typename Exception, std::invocable<> Callable>
@@ -62,7 +62,7 @@ namespace mephisto {
 					caught = true;
 				} catch (...) {
 				}
-				assert_succ(caught, sl);
+				assert(caught, sl);
 			}
 
 			template <typename Exception, std::invocable<> Callable>
@@ -74,13 +74,13 @@ namespace mephisto {
 					caught = true;
 				} catch (...) {
 				}
-				assert_succ(!caught, sl);
+				assert(!caught, sl);
 			}
 
 
 			template <typename T>
 			void assert_is_equal(T e1, T e2, std::source_location sl = std::source_location::current()) {
-				assert_succ(e1 == e2, sl);
+				assert(e1 == e2, sl);
 			}
 
 			void display(TestContext tc);

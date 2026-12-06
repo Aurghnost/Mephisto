@@ -5,11 +5,15 @@
 #include <vector>
 #include <cstdint>
 
-#include "mephisto/ecs/component.fwd.hpp"
+#include "mephisto/ecs/component.fwd.hpp" // ComponentTagSize
 #include "mephisto/ecs/types.fwd.hpp"
 
 namespace mephisto {
 	namespace ecs {
+		/**
+		 * Unique runtime generated tag allowing 
+		 * to identify components
+		 */
 		class ComponentTag {
 		public:
 			using Value = ComponentTagSize;
@@ -17,9 +21,11 @@ namespace mephisto {
 			~ComponentTag() {}
 
 			static constexpr int max_bits = 8 * sizeof(Value);
-			static constexpr int max = 1 << max_bits;
+			static constexpr int max = 1 << max_bits; //! Max number of components, should be at least 64
 
-			uint8_t value() const;
+			//! Get the component tag actual value
+			Value value() const;
+
 			static TypeId get(ComponentTag ctag);
 			static TypeId get(ComponentTag::Value ctag);
 			operator Value() const;
@@ -28,8 +34,8 @@ namespace mephisto {
 			* Each component type is registered in the _registered buffer
 			* and is identified by the address of his TypeInfo
 			*/
-			inline static std::vector<TypeId> _registered{};
-			Value _value;
+			inline static std::vector<TypeId> _registered{}; //! List of all components's types runtime informations
+			Value _value; //! component tag actual value
 		};
 	}
 }

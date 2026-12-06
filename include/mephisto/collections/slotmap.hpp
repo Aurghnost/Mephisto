@@ -8,8 +8,8 @@
 
 namespace mephisto {
 	/**
-	 * SlotMap is a data structure allowing to register unique identifiers using versionning.
-	 * A slot is identified by both an id and a version.
+	 * SlotMap is a data structure allowing to register unique identifiers using versioning.
+	 * A slot is identified by both an [id] and a [version].
 	 * It allows to reuse ids when they are removed from the map with high efficiency.
 	 *
 	 * Free slots are stored in a linked list inside the slot buffer, 
@@ -22,11 +22,12 @@ namespace mephisto {
 			using Version = uint32_t;
 			bool used;
 			union {
-				Index indice;
-				Index next;
+				Index indice; //! Actual ID of the used slot
+				Index next; //! Pointer to the next free slot
 			};
-			Version version;
+			Version version; //! Version of the slot ID
 
+			//! Two slots must have same ID and version to be equals
 			bool operator==(const Slot &other) const {
 				return used == other.used && version == other.version && indice == other.indice;
 			}
@@ -49,7 +50,7 @@ namespace mephisto {
 
 	friend std::ostream &operator<<(std::ostream & out, const Slot& e);
 	private:
-		std::size_t _card;
+		std::size_t _card; //! Number of used slots
 		std::size_t _capacity; //! Capacity of the slot buffer
 		Slot::Index _limit; //! Index of the last used slot ever
 		Slot::Index _hd; //! Head of the free slots linked list

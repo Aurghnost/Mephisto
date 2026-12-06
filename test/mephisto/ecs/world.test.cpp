@@ -5,7 +5,7 @@
 #include "mephisto/ecs/component.hpp"
 #include "mephisto/ecs/componentset.hpp"
 
-#include "mephisto/ecs/entitymanager.hpp"
+#include "mephisto/ecs/world.hpp"
 
 #include "../../test_types.hpp"
 
@@ -26,7 +26,7 @@ void test_query(Unittest& unit) {
 			std::type_identity<TestDS2>{}
 	); 
 
-	EntityManager em;
+	World em;
 
 	Entity e1 = em.add()
 		.add<TestDS>(TestDS(1, 2, 3));
@@ -59,7 +59,7 @@ void test_add_remove_components(Unittest& unit) {
 			std::type_identity<TestDS2>{}
 	); 
 
-	EntityManager em;
+	World em;
 	Archetype * empty_cmpnt_arch = em.archetypes.get(ComponentsSet{});
 
 	unit.assert(em.archetypes.size() == 1);
@@ -117,8 +117,8 @@ void test_add_remove_components(Unittest& unit) {
 int main(int argc, char *argv[]) {
 	Unittest unit;
 
-	unit.add_test("EntityManager creation", test_add_remove_components);
-	unit.add_test("EntityManager queries", test_query);
+	unit.add_test("World creation", test_add_remove_components);
+	unit.add_test("World queries", test_query);
 
 	unit.run();
 	return EXIT_SUCCESS;
