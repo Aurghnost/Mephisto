@@ -5,26 +5,21 @@
 #include <vector>
 
 namespace mephisto {
-	template<typename K, typename T>
-	class HashTable
-	{
-	public:
-		HashTable();
-		~HashTable();
+template <typename K, typename T>
+class HashTable {
+   public:
+	HashTable();
+	~HashTable();
 
-		inline uint32_t capacity() {
-			return _table.size()
-		}
+	inline uint32_t capacity(){return _table.size()}
 
-		uint32_t reduction(uint64_t index) {
-			return (index << _inverse_p) >> _inverse_p;
-		}
+	uint32_t reduction(uint64_t index) {
+		return (index << _inverse_p) >> _inverse_p;
+	}
 
-		T 
-	private:
-		std::vector<T> _table; // assuming size is power of 2
-		uint8_t _inverse_p; // (32 - power) to make reduction works
-	};
-}
+   T private : std::vector<T> _table;  // assuming size is power of 2
+	uint8_t _inverse_p;				   // (32 - power) to make reduction works
+};
+}  // namespace mephisto
 
 #endif

@@ -1,91 +1,100 @@
-#include "mephisto/tests/unittest.hpp"
-
-#include "mephisto/collections/slotmap.hpp"
-#include "mephisto/ecs/types.hpp"
-#include "mephisto/ecs/component.hpp"
-#include "mephisto/ecs/componentset.hpp"
-
 #include "mephisto/ecs/world.hpp"
 
 #include "../../test_types.hpp"
+#include "mephisto/collections/slotmap.hpp"
+#include "mephisto/ecs/component.hpp"
+#include "mephisto/ecs/componentset.hpp"
+#include "mephisto/ecs/types.hpp"
+#include "mephisto/tests/unittest.hpp"
 
-using namespace mephisto; 
+using namespace mephisto;
 using namespace ecs;
 
-struct IterType{
-	TestDS * t1;
-	TestDS2 * t2;
-};
-struct IterType1{
-	TestDS * t1;
-};
-
 void test_query(Unittest& unit) {
-	ComponentsSet tagset(
-			std::type_identity<TestDS>{}, 
-			std::type_identity<TestDS2>{}
-	); 
+	ComponentsSet tagset12(std::type_identity<Transform>{}, std::type_identity<Transform2>{});
+	ComponentsSet tagset1(std::type_identity<Transform>{});
 
-	World em;
+	World world(1000, 5);
 
-	Entity e1 = em.add()
-		.add<TestDS>(TestDS(1, 2, 3));
-	
-	Entity e2 = em.add()
-		.add<TestDS>(TestDS(3, 4, 5))
-		.add<TestDS2>();
+	Entity e1 = world.entity().add<Transform>(Transform(1, 2, 3));
+	Entity e2 = world.entity().add<Transform>(Transform(3, 4, 5)).add<Transform2>();
+
+	Transform& t1 = e1.get<Transform>();
+	Transform& t2 = e2.get<Transform>();
 
 	{
-		Query<IterType> q = em.query<IterType>();
-		auto qit = q.begin();
-		unit.assert(*(qit->t1) == TestDS(3, 4, 5));
+		Query q = world.query<Transform, Transform2>();
+		Query::Cache& qc = world.execute(q);
+
+		unit.assert(qc.size() == 1);
+
+		Archetype* arch = qc.archetype(0);
+		unit.assert(arch->size() == 1);
+		unit.assert(arch->col_count() == 2);
+
+		auto qit = qc.begin<Transform, Transform2>();
+		unit.assert(std::get<Transform*>(*qit) == &t2);
 		qit++;
-		unit.assert(qit == q.end());
+		unit.assert(qit == qc.end<Transform, Transform2>());
 	}
+
 	{
-		Query<IterType1> q = em.query<IterType1>();
-		auto qit = q.begin();
-		unit.assert(*(qit->t1) == TestDS(1, 2, 3));
+		Query q = world.query(tagset1);
+		Query::Cache& qc = world.execute(q);
+
+		unit.assert(qc.size() == 2);
+
+		auto qit = qc.begin<Transform>();
+		unit.assert(std::get<Transform*>(*qit) == &t1);
 		qit++;
-		unit.assert(*(qit->t1) == TestDS(3, 4, 5));
+		unit.assert(std::get<Transform*>(*qit) == &t2);
 		qit++;
-		unit.assert(qit == q.end());
+		unit.assert(qit == qc.end<Transform>());
+	}
+
+	{
+		Query q = world.query(tagset1);
+
+		q.foreach<Transform>(world, [](Transform* t) {
+			t->x += 1;
+			t->y += 1;
+			t->z += 1;
+		});
+
+		unit.assert(t1 == Transform(2, 3, 4));
+		unit.assert(t2 == Transform(4, 5, 6));
 	}
 }
 
 void test_add_remove_components(Unittest& unit) {
-	ComponentsSet tagset(
-			std::type_identity<TestDS>{}, 
-			std::type_identity<TestDS2>{}
-	); 
+	ComponentsSet tagset(std::type_identity<Transform>{}, std::type_identity<Transform2>{});
 
-	World em;
-	Archetype * empty_cmpnt_arch = em.archetypes.get(ComponentsSet{});
+	World world(1000, 5);
+	Archetype& empty_cmpnt_arch = world.archetypes.get(ComponentsSet{});
 
-	unit.assert(em.archetypes.size() == 1);
-	unit.assert(em.size() == 0);
+	unit.assert(world.archetypes.size() == 1);
+	unit.assert(world.size() == 0);
 
-	Entity e = em.add();
-	unit.assert(em.size() == 1);
-	unit.assert(em.mem(e));
+	Entity e = world.entity();
+	unit.assert(world.size() == 1);
+	unit.assert(world.contains(e));
 
-	auto rec = em.record(e.id());	
-	unit.assert(rec.arch == empty_cmpnt_arch);
+	auto rec = world.record(e.id());
+	unit.assert(rec.arch == &empty_cmpnt_arch);
+	e.add<Transform>(1, 2, 3);
+	unit.assert(world.archetypes.size() == 2);
 
-	e.add<TestDS>();
-	unit.assert(em.archetypes.size() == 2);
-
-	rec = em.record(e.id());	
+	rec = world.record(e.id());
 
 	auto arch = rec.arch;
 	unit.assert(e.id().indice == rec.entry);
 	unit.assert(rec.arch->size() == 1);
 	unit.assert(rec.arch->col_count() == 1);
 
-	e.add<TestDS2>();
-	unit.assert(em.archetypes.size() == 3);
+	e.add<Transform2>();
+	unit.assert(world.archetypes.size() == 3);
 
-	rec = em.record(e.id());
+	rec = world.record(e.id());
 	unit.assert(rec.arch != nullptr);
 	unit.assert(rec.arch != arch);
 
@@ -94,19 +103,19 @@ void test_add_remove_components(Unittest& unit) {
 	unit.assert(rec.arch->col_count() == 2);
 	unit.assert(rec.arch->size() == 1);
 
-	Entity e2 = em.add();
-	unit.assert(em.size() == 2);
-	unit.assert(em.mem(e2));
+	Entity e2 = world.entity();
+	unit.assert(world.size() == 2);
+	unit.assert(world.contains(e2));
 
-	auto rec2 = em.record(e2.id());
-	unit.assert(rec2.arch == empty_cmpnt_arch);
+	auto rec2 = world.record(e2.id());
+	unit.assert(rec2.arch == &empty_cmpnt_arch);
 
-	e2.add<TestDS>();
+	e2.add<Transform>();
 
-	e.remove<TestDS2>();	
+	e.remove<Transform2>();
 
-	rec2 = em.record(e2.id());
-	rec = em.record(e.id());
+	rec2 = world.record(e2.id());
+	rec = world.record(e.id());
 
 	unit.assert(rec.arch == rec2.arch);
 	unit.assert(rec2.arch == arch);
@@ -114,12 +123,12 @@ void test_add_remove_components(Unittest& unit) {
 	unit.assert(rec.arch->size() == 2);
 }
 
-int main(int argc, char *argv[]) {
+int main(int argc, char* argv[]) {
 	Unittest unit;
 
 	unit.add_test("World creation", test_add_remove_components);
 	unit.add_test("World queries", test_query);
 
-	unit.run();
+	unit.run(std::cerr);
 	return EXIT_SUCCESS;
 }

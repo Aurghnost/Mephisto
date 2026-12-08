@@ -1,6 +1,6 @@
 
 namespace mephisto {
-	namespace ecs {
-		class World;
-	}
+namespace ecs {
+class World;
 }
+}  // namespace mephisto

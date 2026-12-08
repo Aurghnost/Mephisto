@@ -1,97 +1,122 @@
 #ifndef _MEPHISTO_ECS_QUERY_H_INCLUDED
 #define _MEPHISTO_ECS_QUERY_H_INCLUDED
 
+#include "mephisto/collections/slotmap.hpp"
 #include "mephisto/ecs/archetype.hpp"
 
 namespace mephisto {
-	namespace ecs {
-	template <typename T>
-		class Query {
-		public:
-			Query() = default;
-			Query(std::vector<Archetype*> archs) : 
-				_archs(archs)
-			{}
-			~Query() = default;
+namespace ecs {
+class World;
 
-			class Iterator {
-				using iterator_category = std::forward_iterator_tag;
-				using difference_type = std::ptrdiff_t;
-				using value_type = T;
-				using pointer = value_type*;
-				using reference = value_type&;
-			public:
-				Iterator(const Iterator& it) = default;
-				Iterator() = default;
-				Iterator(const std::vector<Archetype*>& archs, std::size_t indice) :
-					_archs(archs),
-					_indice(indice)
-				{
-					if (indice < archs.size()) {
-						_table_it = archs[indice]->begin<T>();
-						_current = *_table_it;
-					}
-				}
+class Query {
+   public:
+	using Id = SlotMap::Slot;
 
-				value_type operator*() const {
-					return _current;
-				}
+	class Cache {
+	   public:
+		Cache() = default;
+		Cache(const Cache& c) = default;
+		Cache(std::vector<Archetype*> archs) : _archs(archs) {}
+		~Cache() = default;
 
-				pointer operator->() {
-					return &_current;
-				}
+		template <typename... Args>
+		class Iterator {
+			using iterator_category = std::forward_iterator_tag;
+			using difference_type = std::ptrdiff_t;
+			using value_type = std::tuple<Args*...>;
+			using pointer = value_type*;
+			using reference = value_type&;
 
-				// Issue : 
-				// the iterator must not iterates twice on the same archetype and thus must memoize in some memory efficient way 
-				// the already seen archetypes
-				// Issue is the archetypes are identified by a components set. One wants a more O(1) solution
-				// Naive: just use basic graph parsing algorithm with a visited hashtable
-				Iterator& operator++() {
-					_table_it++;
-					while (_table_it == _archs[_indice]->end<T>()) {
+		   public:
+			Iterator(const Iterator& it) = default;
+			Iterator() = default;
+			Iterator(const std::vector<Archetype*>& archs, std::size_t indice)
+				: _archs(archs), _indice(indice) {
+				if (_indice < archs.size()) {
+					_table_it = archs[_indice]->begin<Args...>();
+					while (_table_it == _archs[_indice]->end<Args...>()) {
 						_indice++;
 						if (_indice == _archs.size()) {
-							return *this;
+							return;
 						}
-						_table_it = _archs[_indice]->begin<T>();
+						_table_it = _archs[_indice]->begin<Args...>();
 					}
 					_current = *_table_it;
-					return *this;
 				}
-				
-				Iterator operator++(int) {
-					Iterator retvalue = *this;
-					++(*this);
-					return retvalue;
-				}
-
-				bool operator==(Iterator other) const {
-					return _indice == other._indice 
-						&& _archs == other._archs 
-						&& (_indice == _archs.size() || _table_it == other._table_it);
-				}
-				bool operator!=(Iterator other) const {return !(*this == other);}
-
-			private:
-				const std::vector<Archetype*>& _archs;
-				std::size_t _indice;
-				Archetype::Iterator<T> _table_it;
-				T _current;
-			};
-			
-			Iterator begin() {
-				return Iterator(_archs, 0);
 			}
 
-			Iterator end() {
-				return Iterator(_archs, _archs.size());
+			value_type operator*() const { return _current; }
+
+			pointer operator->() { return &_current; }
+
+			Iterator& operator++() {
+				_table_it++;
+				while (_table_it == _archs[_indice]->end<Args...>()) {
+					_indice++;
+					if (_indice == _archs.size()) {
+						return *this;
+					}
+					_table_it = _archs[_indice]->begin<Args...>();
+				}
+				_current = *_table_it;
+				return *this;
 			}
 
-		private:
-			std::vector<Archetype*> _archs;
-			T current;
+			Iterator operator++(int) {
+				Iterator retvalue = *this;
+				++(*this);
+				return retvalue;
+			}
+
+			bool operator==(Iterator other) const {
+				return _indice == other._indice && _archs == other._archs &&
+					   (_indice == _archs.size() || _table_it == other._table_it);
+			}
+			bool operator!=(Iterator other) const { return !(*this == other); }
+
+		   private:
+			const std::vector<Archetype*>& _archs;
+			std::size_t _indice;
+			Archetype::Iterator<Args...> _table_it;
+			value_type _current;
 		};
-	}
-}
 
-#endif // !_MEPHISTO_ECS_QUERY_H_INCLUDED
+		template <typename... Args>
+		Iterator<Args...> begin() {
+			return Iterator<Args...>(_archs, 0);
+		}
+
+		template <typename... Args>
+		Iterator<Args...> end() {
+			return Iterator<Args...>(_archs, _archs.size());
+		}
+
+		std::size_t size() const { return _archs.size(); }
+
+		Archetype* archetype(std::size_t index) { return _archs[index]; }
+
+	   private:
+		std::vector<Archetype*> _archs;
+	};
+
+	Query(ComponentsSet tagset, Id id) : tagset(tagset), _id(id) {}
+	~Query() = default;
+
+	template <typename... Args, typename Callback>
+	void foreach (World& world, Callback && callback) {
+		Cache& qc = world.execute(*this);
+		for (auto qit = qc.begin<Args...>(); qit != qc.end<Args...>(); qit++) {
+			std::apply(callback, *qit);
+		}
+	}
+	ComponentsSet tagset;
+
+	Id id() const noexcept { return _id; }
+
+   private:
+	Id _id;
+};
+}  // namespace ecs
+}  // namespace mephisto
+
+#endif	// !_MEPHISTO_ECS_QUERY_H_INCLUDED

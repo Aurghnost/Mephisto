@@ -1,21 +1,19 @@
 #include <ranges>
 
-#include "mephisto/tests/unittest.hpp"
-
-#include "mephisto/ecs/types.hpp"
+#include "../../test_types.hpp"
 #include "mephisto/ecs/component.hpp"
 #include "mephisto/ecs/componentset.hpp"
+#include "mephisto/ecs/types.hpp"
+#include "mephisto/tests/unittest.hpp"
 
-#include "../../test_types.hpp"
-
-using namespace mephisto; 
+using namespace mephisto;
 using namespace ecs;
 
 void registering(Unittest &unit) {
-	TypeId ti = TypeInfo::from<TestDS>();
-	TypeId ti1 = TypeInfo::from<TestDS>();
+	TypeId ti = TypeInfo::from<Transform>();
+	TypeId ti1 = TypeInfo::from<Transform>();
 
-	TypeId ti2 = TypeInfo::from<TestDS2>();
+	TypeId ti2 = TypeInfo::from<Transform2>();
 
 	unit.assert(ti.get() == ti1.get());
 	unit.assert(ti1.get() != ti2.get());
@@ -28,16 +26,13 @@ void registering(Unittest &unit) {
 }
 
 void set(Unittest &unit) {
-	ComponentsSet tagset(
-			std::type_identity<TestDS>{}, 
-			std::type_identity<TestDS2>{}
-	);
+	ComponentsSet tagset(std::type_identity<Transform>{}, std::type_identity<Transform2>{});
 
 	unit.assert(tagset.size() == ComponentTag::max);
 	unit.assert(tagset.count() == 2);
 
-	TypeId ti = TypeInfo::from<TestDS>();
-	TypeId ti2 = TypeInfo::from<TestDS2>();
+	TypeId ti = TypeInfo::from<Transform>();
+	TypeId ti2 = TypeInfo::from<Transform2>();
 	ComponentTag tag(ti);
 	ComponentTag tag2(ti2);
 
@@ -48,7 +43,6 @@ void set(Unittest &unit) {
 			unit.assert_fail(tagset.test(i));
 		}
 	}
-
 }
 
 int main(int argc, char *argv[]) {
@@ -57,6 +51,6 @@ int main(int argc, char *argv[]) {
 	unit.add_test("Components types Registering", registering);
 	unit.add_test("Components types Sets", set);
 
-	unit.run();
+	unit.run(std::cerr);
 	return EXIT_SUCCESS;
 }

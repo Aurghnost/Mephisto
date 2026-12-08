@@ -1,48 +1,56 @@
 namespace mephisto {
-	namespace ecs {
-		template <typename C>
-		void Archetype::set(Archetype::Table::Id entry, const C data) {
-			TypeId ti = TypeInfo::from<C>();
-			ComponentTag cmpnt(ti);
-			SparseSet<C> ss = static_cast<SparseSet<C>>(_data[cmpnt]);
-			C* obj = ss.find(entry);
-			*obj = data;
-		}
-
-		template <typename T>
-		T Archetype::get(Archetype::Table::Id entry) {
-			T obj;
-			constexpr auto ctx =
-					std::meta::access_context::unchecked();
-			template for (constexpr auto field :
-					std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx))) 
-			{
-				using FieldType = typename[:std::meta::type_of(field):];
-				using PointeeType = std::remove_pointer_t<FieldType>;
-
-				TypeId ti = TypeInfo::from<PointeeType>();
-				ComponentTag::Value cmpnt = ti->tag.value();
-				SparseSet<PointeeType> ss = static_cast<SparseSet<PointeeType>>(_data[cmpnt]);
-				obj.[:field:] = ss.get(entry);
-			}
-			return obj;
-		}
-
-		template <typename T>
-		void Archetype::add(Archetype::Table::Id entry, T data) {
-			add_undefined(entry);
-
-			constexpr auto ctx =
-					std::meta::access_context::unchecked();
-			template for (constexpr auto field :
-					std::meta::nonstatic_data_members_of(^^T, ctx)) 
-			{
-				TypeId ti = TypeInfo::from<typename[: field :]>();
-				ComponentTag cmpnt = ti->tag.value();
-				SparseSet<typename[: field :]> ss = static_cast<SparseSet<typename[: field :]>>(_data[cmpnt]);
-				ss.set(entry, data.[: field :]);
-			}
-			_size++;
-		}
-	}
+namespace ecs {
+template <typename C>
+C& Archetype::set(Archetype::Table::Id entry, const C data) {
+	TypeId ti = TypeInfo::from<C>();
+	ComponentTag ctag(ti);
+	SparseSet<C> ss = static_cast<SparseSet<C>>(_data[ctag]);
+	C* obj = ss.find(entry);
+	*obj = data;
+	return *obj;
 }
+
+template <typename C, typename... Args>
+C& Archetype::set(Archetype::Table::Id entry, Args&&... args) {
+	TypeId ti = TypeInfo::from<C>();
+	ComponentTag ctag(ti);
+	SparseSet<C> ss = static_cast<SparseSet<C>>(_data[ctag]);
+	C* obj = ss.find(entry);
+	std::construct_at(obj, std::forward<Args>(args)...);
+	return *obj;
+}
+
+template <typename C>
+C& Archetype::find(Archetype::Table::Id entry) {
+	TypeId ti = TypeInfo::from<C>();
+	ComponentTag ctag(ti);
+	SparseSet<C> ss = static_cast<SparseSet<C>>(_data[ctag]);
+	C* obj = ss.find(entry);
+	return *obj;
+}
+
+template <typename C>
+C& Archetype::get(size_t index) {
+	TypeId ti = TypeInfo::from<C>();
+	ComponentTag ctag(ti);
+	SparseSet<C> ss = static_cast<SparseSet<C>>(_data[ctag]);
+	C* obj = ss.get(index);
+	return *obj;
+}
+
+template <typename T>
+std::size_t Archetype::add(Archetype::Table::Id entry, T data) {
+	std::size_t row = add_undefined(entry);
+
+	constexpr auto ctx = std::meta::access_context::unchecked();
+	template for (constexpr auto field : std::meta::nonstatic_data_members_of(^^T, ctx)) {
+		TypeId ti = TypeInfo::from<typename[:field:]>();
+		ComponentTag ctag(ti);
+		SparseSet<typename[:field:]> ss = static_cast<SparseSet<typename[:field:]>>(_data[ctag]);
+		ss.set(entry, data.[:field:]);
+	}
+
+	return row;
+}
+}  // namespace ecs
+}  // namespace mephisto

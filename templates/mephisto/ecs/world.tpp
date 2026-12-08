@@ -1,21 +1,12 @@
 
-template <typename T>
-Query<T> World::query() {
-	std::bitset<Archetypes::max> archs;
-	archs.set();
+template <typename... Args>
+Query World::query() {
+	ComponentsSet tagset;
 
-	constexpr auto ctx =
-			std::meta::access_context::unchecked();
-	template for (constexpr auto field :
-			std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx))) 
-	{
-		using FieldType = typename[:std::meta::type_of(field):];
-		using PointeeType = std::remove_pointer_t<FieldType>;
+	template for (auto t : {std::type_identity<Args>{}...}) {
+		using T = typename decltype(t)::type;
 
-		TypeId ti = TypeInfo::from<PointeeType>();
-		ComponentTag::Value ctag = ti->tag.value();
-
-		archs &= archetypes.components_map[ctag];
+		tagset.set_component<T>();
 	}
-	return Query<T>(archetypes.get(archs));
+	return query(tagset);
 }
