@@ -5,17 +5,16 @@
 #include <iostream>
 
 extern "C" {
-	#include <vulkan/vulkan.h>
+#include <vulkan/vulkan.h>
 }
 
 #include <mephisto/vulkan/context.hpp>
-#include <mephisto/ressources/ressources.hpp>
 
 namespace mephisto {
-	namespace vulkan {
-		void create_command_pool(Context *context, VkCommandPool* cp, VkCommandPoolCreateFlags flags);
-		VkCommandPool* new_command_pool(Context *context, VkCommandPoolCreateFlags flags);
-	}
-}
+namespace vulkan {
+void create_command_pool(Context* context, VkCommandPool* cp, VkCommandPoolCreateFlags flags);
+VkCommandPool* new_command_pool(Context* context, VkCommandPoolCreateFlags flags);
+}  // namespace vulkan
+}  // namespace mephisto
 
 #endif

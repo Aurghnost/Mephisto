@@ -4,20 +4,14 @@ using namespace mephisto;
 
 using namespace vulkan;
 
-RegisterRessource(Context);
+const std::vector<const char*> device_extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
-const std::vector<const char*> device_extensions = {
-	VK_KHR_SWAPCHAIN_EXTENSION_NAME
-};
-
-const std::vector<const char*> validation_layers = {
-	"VK_LAYER_KHRONOS_validation"
-};
+const std::vector<const char*> validation_layers = {"VK_LAYER_KHRONOS_validation"};
 
 #ifdef NDEBUG
-	const bool enable_validation_layers = false;
+const bool enable_validation_layers = false;
 #else
-	const bool enable_validation_layers = true;
+const bool enable_validation_layers = true;
 #endif
 
 bool check_validation_layer_support() {
@@ -44,6 +38,12 @@ bool check_validation_layer_support() {
 	return true;
 }
 
+Context::Context() : initialized(false) { create_instance(); }
+Context::~Context() {
+	vkDestroyRenderPass(_logical_device, _render_pass, nullptr);
+	vkDestroyDevice(_logical_device, nullptr);
+	vkDestroyInstance(_instance, nullptr);
+}
 
 void Context::create_instance() {
 	if (enable_validation_layers && !check_validation_layer_support()) {
@@ -61,21 +61,21 @@ void Context::create_instance() {
 
 	std::vector<const char*> enabled_extensions;
 
-	#if defined(_WIN32)
-		enabled_extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
-	#elif defined(__ANDROID__)
-		enabled_extensions.push_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
-	#elif defined(__linux__)
-		enabled_extensions.push_back("VK_KHR_surface");
-		enabled_extensions.push_back("VK_KHR_xcb_surface");
-	#endif
+#if defined(_WIN32)
+	enabled_extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
+#elif defined(__ANDROID__)
+	enabled_extensions.push_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
+#elif defined(__linux__)
+	enabled_extensions.push_back("VK_KHR_surface");
+	enabled_extensions.push_back("VK_KHR_xcb_surface");
+#endif
 
 	VkInstanceCreateInfo create_info{};
 	create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
 	create_info.pApplicationInfo = &app_info;
 	create_info.pNext = nullptr;
 	create_info.flags = 0;
-	create_info.enabledExtensionCount = enabled_extensions.size();
+	create_info.enabledExtensionCount = (uint32_t)enabled_extensions.size();
 	create_info.ppEnabledExtensionNames = enabled_extensions.data();
 	if (enable_validation_layers) {
 		create_info.enabledLayerCount = static_cast<uint32_t>(validation_layers.size());
@@ -87,30 +87,33 @@ void Context::create_instance() {
 	VkResult result = vkCreateInstance(&create_info, nullptr, &_instance);
 
 	if (result == VK_ERROR_INCOMPATIBLE_DRIVER) {
-		throw std::runtime_error(	"Cannot find a compatible Vulkan installable client "
-									"driver (ICD). Please make sure your driver supports "
-									"Vulkan before continuing. The call to vkCreateInstance failed.");
+		throw std::runtime_error(
+			"Cannot find a compatible Vulkan installable client "
+			"driver (ICD). Please make sure your driver supports "
+			"Vulkan before continuing. The call to vkCreateInstance failed.");
 	} else if (result != VK_SUCCESS) {
-		throw std::runtime_error(	"The call to vkCreateInstance failed. Please make sure "
-									"you have a Vulkan installable client driver (ICD) before "
-									"continuing.");
+		throw std::runtime_error(
+			"The call to vkCreateInstance failed. Please make sure "
+			"you have a Vulkan installable client driver (ICD) before "
+			"continuing.");
 	}
 }
 
-void Context::setup_debug_messenger() {
-
-}
+void Context::setup_debug_messenger() {}
 
 void Context::pick_physical_device(VkSurfaceKHR surface) {
 	_physical_device = VK_NULL_HANDLE;
 	uint32_t device_count = 0;
-	vkEnumeratePhysicalDevices(_instance, &device_count, nullptr); // stocke nulle part les appareils
+	vkEnumeratePhysicalDevices(_instance, &device_count,
+							   nullptr);  // stocke nulle part les appareils
 	if (device_count == 0) {
 		throw std::runtime_error("Failed to find GPUs with Vulkan support !");
 	}
 
 	std::vector<VkPhysicalDevice> devices(device_count);
-	vkEnumeratePhysicalDevices(_instance, &device_count, devices.data()); // mtnt qu'on sait qu'y en a, on les stockes dans le tab
+	vkEnumeratePhysicalDevices(
+		_instance, &device_count,
+		devices.data());  // mtnt qu'on sait qu'y en a, on les stockes dans le tab
 
 	std::multimap<int, VkPhysicalDevice> candidates;
 	for (const auto& device : devices) {
@@ -128,8 +131,10 @@ void Context::pick_physical_device(VkSurfaceKHR surface) {
 	vkGetPhysicalDeviceFeatures(_physical_device, &deviceFeatures);
 	std::cout << "Find GPU : " << deviceProperties.deviceName << std::endl;
 	_qfi = find_queue_families(_physical_device, surface);
-	_swapchain_support = SwapChainSupportDetails::query_swap_chain_support_details(_physical_device, surface);
-	_surface_format = SwapChainSupportDetails::choose_swap_surface_format(_swapchain_support.formats);
+	_swapchain_support =
+		SwapChainSupportDetails::query_swap_chain_support_details(_physical_device, surface);
+	_surface_format =
+		SwapChainSupportDetails::choose_swap_surface_format(_swapchain_support.formats);
 }
 
 int Context::rate_device_suitability(VkPhysicalDevice device, VkSurfaceKHR surface) {
@@ -147,8 +152,10 @@ int Context::rate_device_suitability(VkPhysicalDevice device, VkSurfaceKHR surfa
 
 	bool swapChainAdequate = false;
 	if (extensions_supported) {
-		SwapChainSupportDetails swapChainSupport = SwapChainSupportDetails::query_swap_chain_support_details(device, surface);
-		swapChainAdequate = !swapChainSupport.formats.empty() && !swapChainSupport.presentModes.empty();
+		SwapChainSupportDetails swapChainSupport =
+			SwapChainSupportDetails::query_swap_chain_support_details(device, surface);
+		swapChainAdequate =
+			!swapChainSupport.formats.empty() && !swapChainSupport.presentModes.empty();
 	}
 	if (!swapChainAdequate) {
 		return 0;
@@ -170,7 +177,8 @@ int Context::rate_device_suitability(VkPhysicalDevice device, VkSurfaceKHR surfa
 
 void Context::create_logical_device() {
 	std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
-	std::set<uint32_t> uniqueQueueFamilies = {_qfi.graphicsFamily.value(), _qfi.presentFamily.value()};
+	std::set<uint32_t> uniqueQueueFamilies = {_qfi.graphicsFamily.value(),
+											  _qfi.presentFamily.value()};
 
 	float queuePriority = 1.0f;
 	for (uint32_t queueFamily : uniqueQueueFamilies) {
@@ -208,7 +216,8 @@ bool Context::check_device_extensions(VkPhysicalDevice device) {
 	vkEnumerateDeviceExtensionProperties(device, nullptr, &extension_count, nullptr);
 
 	std::vector<VkExtensionProperties> available_extensions(extension_count);
-	vkEnumerateDeviceExtensionProperties(device, nullptr, &extension_count, available_extensions.data());
+	vkEnumerateDeviceExtensionProperties(device, nullptr, &extension_count,
+										 available_extensions.data());
 
 	std::set<std::string> required_extensions(device_extensions.begin(), device_extensions.end());
 
@@ -221,10 +230,12 @@ bool Context::check_device_extensions(VkPhysicalDevice device) {
 
 void Context::create_render_pass() {
 	VkAttachmentDescription colorAttachment{};
-	colorAttachment.format = _surface_format.format; // -> même format pour toutes les fenêtres puisque même OS
+	colorAttachment.format =
+		_surface_format.format;	 // -> même format pour toutes les fenêtres puisque même OS
 	colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-	colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; // efface le framebuffer avant le rendu
-	colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE; // contenu affiché est stocké et pourra être lu plus tard
+	colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;  // efface le framebuffer avant le rendu
+	colorAttachment.storeOp =
+		VK_ATTACHMENT_STORE_OP_STORE;  // contenu affiché est stocké et pourra être lu plus tard
 	colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
 	colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
 	colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -255,7 +266,8 @@ void Context::create_render_pass() {
 	render_pass_info.pSubpasses = &subpass;
 	render_pass_info.dependencyCount = 1;
 	render_pass_info.pDependencies = &dependency;
-	if (vkCreateRenderPass(_logical_device, &render_pass_info, nullptr, &_render_pass) != VK_SUCCESS) {
+	if (vkCreateRenderPass(_logical_device, &render_pass_info, nullptr, &_render_pass) !=
+		VK_SUCCESS) {
 		throw std::runtime_error("Failed to create render pass !");
 	}
 }

@@ -1,13 +1,14 @@
 #include "mephisto/vulkan/queuefamily.hpp"
 
-mephisto::vulkan::QueueFamilyIndices mephisto::vulkan::find_queue_families(VkPhysicalDevice device, VkSurfaceKHR surface) {
+mephisto::vulkan::QueueFamilyIndices mephisto::vulkan::find_queue_families(VkPhysicalDevice device,
+																		   VkSurfaceKHR surface) {
 	QueueFamilyIndices indices;
 
 	uint32_t queueFamilyCount = 0;
-	vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount,nullptr);
+	vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, nullptr);
 
 	std::vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
-	vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount,queueFamilies.data());
+	vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, queueFamilies.data());
 
 	int i = 0;
 	for (const auto& queueFamily : queueFamilies) {

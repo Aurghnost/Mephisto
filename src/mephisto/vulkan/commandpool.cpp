@@ -1,8 +1,7 @@
 #include "mephisto/vulkan/commandpool.hpp"
 
-RegisterRessource(VkCommandPool);
-
-void mephisto::vulkan::create_command_pool(Context *context, VkCommandPool* cp, VkCommandPoolCreateFlags flags) {
+void mephisto::vulkan::create_command_pool(Context* context, VkCommandPool* cp,
+										   VkCommandPoolCreateFlags flags) {
 	VkCommandPoolCreateInfo poolInfo{};
 	poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
 	poolInfo.flags = flags;
@@ -12,7 +11,8 @@ void mephisto::vulkan::create_command_pool(Context *context, VkCommandPool* cp, 
 	}
 }
 
-VkCommandPool* mephisto::vulkan::new_command_pool(Context *context, VkCommandPoolCreateFlags flags) {
+VkCommandPool* mephisto::vulkan::new_command_pool(Context* context,
+												  VkCommandPoolCreateFlags flags) {
 	VkCommandPool* cp = new VkCommandPool;
 	VkCommandPoolCreateInfo poolInfo{};
 	poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;

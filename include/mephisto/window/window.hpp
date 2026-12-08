@@ -2,122 +2,89 @@
 #ifndef _MEPHISTO_SYSTEM_WINDOW_HPP_INCLUDED
 #define _MEPHISTO_SYSTEM_WINDOW_HPP_INCLUDED
 
-#include <iostream>
 #include <cstring>
+#include <iostream>
 #include <string>
 
 extern "C" {
-	#include <vulkan/vulkan.h>
-	#if defined (_WIN32)
-	#elif defined(__linux__)
-		#include <xcb/xcb.h>
-		#include <xcb/sync.h>
-		#include <mephisto/input/xkb.h>
-	#elif defined(__ANDROID__)
-	#endif
+#include <vulkan/vulkan.h>
+#if defined(_WIN32)
+#elif defined(__linux__)
+#include <mephisto/input/xkb.h>
+#include <xcb/sync.h>
+#include <xcb/xcb.h>
+#elif defined(__ANDROID__)
+#endif
 }
 
-#include <mephisto/ressources/ressources.hpp>
 #include <mephisto/input/inputevent.hpp>
-
 #include <mephisto/vulkan/swapchain.hpp>
 
 namespace mephisto {
-	using namespace vulkan;
-	class Window
-	{
-		public:
-		enum Flags {
-			NoFlags = 0x0,
-			FullScreen = 0x1,
-			Resizable = 0x2
-		};
+using namespace vulkan;
+class Window {
+   public:
+	enum Flags { NoFlags = 0x0, FullScreen = 0x1, Resizable = 0x2 };
 
-			Window() {
-			}
-			~Window() {
-				
-			}
-			
-			xcb_connection_t* connection() {
-				return _connection;
-			}
+	Window(unsigned short width, unsigned short height, const char* caption, Flags flags,
+		   Context& context);
+	~Window();
 
-			xcb_window_t window() {
-				return _winref;
-			}
+#if defined(__linux__)
+	xcb_connection_t* connection() { return _connection; }
 
-			void destroy(Context* context) {
-				_vulkan.swapchain.cleanup(context->logical_device());
-				vkDestroySurfaceKHR(context->instance(), _vulkan.surface, nullptr);
-				#if defined(__linux__)
-				xcb_destroy_window(_connection, _winref);
-				xcb_disconnect(_connection);
-				#endif
-			}
-			Window(unsigned short width, unsigned short height, const char *caption, Flags flags, VkInstance instance);
-			
-			inline unsigned short int width() const {
-				return _width;
-			}
-			void set_width(unsigned short int width);
-			inline unsigned short int height() const {
-				return _height;
-			}
-			void set_height(unsigned short int height);
-			void rename(const char *caption);
+	xcb_window_t window() { return _winref; }
+#endif
 
-			void update_events();
-			
-			const char* caption;
-			InputEvent inputevent;
+	inline unsigned short int width() const { return _width; }
+	void set_width(unsigned short int width);
+	inline unsigned short int height() const { return _height; }
+	void set_height(unsigned short int height);
+	void rename(const char* caption);
 
-			VkSurfaceKHR surface() {
-				return _vulkan.surface;
-			}
+	void update_events();
 
-			void initialize(Context *context) {
-				_vulkan.swapchain.create(context, _vulkan.surface);
-			}
+	const char* caption;
+	InputEvent inputevent;
 
-			inline Swapchain& swapchain() {
-				return _vulkan.swapchain;
-			}
-		
-		private:
-			void create_surface(VkInstance instance);
-			
-			uint32_t _width;
-			uint32_t _height;
+	VkSurfaceKHR surface() { return _vulkan.surface; }
 
-			// System support
-			#if defined(__linux__)
-			xcb_connection_t* _connection;
-			xcb_window_t _winref;
-			xcb_screen_t* _screen;
-			const xcb_setup_t* _setup;
-			struct AtomProperties {
-				xcb_atom_t wm_protocols;
-				xcb_atom_t wm_delete_window;
-				xcb_atom_t _net_wm_sync_request;
-				xcb_atom_t _net_wm_sync_request_counter;
-				unsigned int active_properties_count;
-			} _props;
-			struct Sync {
-				xcb_sync_counter_t counter;
-				xcb_sync_int64_t value;
-			} _sync;
-			#endif
+	void initialize() { _vulkan.swapchain.create(&_vulkan.context, _vulkan.surface); }
 
+	inline Swapchain& swapchain() { return _vulkan.swapchain; }
 
-			// Graphics support
-			struct {
+   private:
+	void create_surface();
 
-				VkSurfaceKHR surface;
-				
-				// Vulkan Swapchain
-				Swapchain swapchain;
-			} _vulkan;
-	};
-}
+	unsigned short int _width;
+	unsigned short int _height;
+
+// System support
+#if defined(__linux__)
+	xcb_connection_t* _connection;
+	xcb_window_t _winref;
+	xcb_screen_t* _screen;
+	const xcb_setup_t* _setup;
+	struct AtomProperties {
+		xcb_atom_t wm_protocols;
+		xcb_atom_t wm_delete_window;
+		xcb_atom_t _net_wm_sync_request;
+		xcb_atom_t _net_wm_sync_request_counter;
+		unsigned int active_properties_count;
+	} _props;
+	struct Sync {
+		xcb_sync_counter_t counter;
+		xcb_sync_int64_t value;
+	} _sync;
+#endif
+
+	// Graphics support
+	struct {
+		Context& context;
+		VkSurfaceKHR surface;
+
+		Swapchain swapchain;
+	} _vulkan;
+};
+}  // namespace mephisto
 #endif
