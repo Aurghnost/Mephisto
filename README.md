@@ -8,23 +8,27 @@ For the moment, used technologies are :
 - XCB for X11
 - Vulkan
 - GCC and Make for compiling
-- Agner Fog's math libraries, realizing computing optimizations through SIMD, SSE and AVX instructions
 
 # Compiling and running
 
-## Debug version
+## Compile
 
-To compile only :
 ```bash
 make
 ```
 
-To compile and run :
+## Run a demo
+
 ```bash
-make run
+make demo DEMO=demo_name
 ```
 
-## Tests
+**Exemple:**
+```bash
+make demo DEMO=window_handling
+```
+
+## Run the tests
 
 ```bash
 make test
@@ -32,7 +36,8 @@ make test
 
 ## Release version
 
-```bash
-make run BUILD=release
-```
+Just add the `BUILD=release` symbol to the make command, e.g.:
 
+```bash
+make BUILD=release
+```

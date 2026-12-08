@@ -142,7 +142,7 @@ ifdef DEMO
 .phony: demo
 demo: $(LINKER_SCRIPT) $(DEMO_BIN) | $(DEMOS_BUILD)
 	@echo "Compiled demo \"$(DEMO)\" ($(BUILD_MOD))"
-	@echo "Running the demo..."
+	@echo "Running the demo:"
 	$(DEMO_BIN)
 else 
 .phony: demo
