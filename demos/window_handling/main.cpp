@@ -1,7 +1,7 @@
 #include "mephisto/ecs/system.hpp"
 #include "mephisto/ecs/world.hpp"
 
-#include "mephisto/window/window.hpp"
+#include "mephisto/window/vulkanwindow.hpp"
 #include "mephisto/window/system.hpp"
 
 using namespace mephisto;
@@ -18,20 +18,12 @@ int main(int argc, char *argv[]) {
 	World world(1000, 5);
 	Pipeline pl(Stages::SIZEOF);	
 
-	pl.add<WindowSystem>(Stages::Devices, world.query<Window>());
+	pl.add<WindowSystem>(Stages::Devices, world.query<VulkanWindow>());
 	
 	Entity graphical_win = world.entity()
-		.add<Window>(640, 480, "Demo", Window::Flags::NoFlags, context);
-
-	{
-		Window& window = graphical_win.get<Window>();
-
-		context.initialize(window.surface());
-
-		window.initialize();
-	}
+		.add<VulkanWindow>(640, 480, "Demo", VulkanWindow::Flags::None, context);
 	
-	Window& window = graphical_win.get<Window>();
+	VulkanWindow& window = graphical_win.get<VulkanWindow>();
 	do {
 		pl.run(world);	
 	} while (!(window.inputevent.type & InputEvent::Closed));

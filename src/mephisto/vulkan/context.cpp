@@ -1,5 +1,7 @@
 #include "mephisto/vulkan/context.hpp"
 
+#include "mephisto/window/vulkanwindow.hpp"
+
 using namespace mephisto;
 
 using namespace vulkan;
@@ -38,7 +40,18 @@ bool check_validation_layer_support() {
 	return true;
 }
 
-Context::Context() : initialized(false) { create_instance(); }
+Context::Context() {
+	create_instance(); 
+	VulkanWindow window(1, 1, nullptr, 
+			VulkanWindow::Flags::NoMap 
+			| VulkanWindow::Flags::NoInput 
+			| VulkanWindow::Flags::NoCaption, *this);
+	setup_debug_messenger();
+	pick_physical_device(
+		window.surface());  // indépendant de fenêtre (seulement de système de fenêtrage)
+	create_logical_device();
+	create_render_pass();
+}
 Context::~Context() {
 	vkDestroyRenderPass(_logical_device, _render_pass, nullptr);
 	vkDestroyDevice(_logical_device, nullptr);

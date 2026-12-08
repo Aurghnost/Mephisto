@@ -4,7 +4,7 @@
 
 #include <mephisto/ecs/system.hpp>
 #include <mephisto/ecs/world.hpp>
-#include <mephisto/window/window.hpp>
+#include <mephisto/window/vulkanwindow.hpp>
 
 namespace mephisto {
 class WindowSystem : public ecs::System {
@@ -13,7 +13,7 @@ class WindowSystem : public ecs::System {
 	~WindowSystem() {}
 
 	void run(ecs::World& world) {
-		_query.foreach<Window>(world, [&](Window* win) { win->update_events(); });
+		_query.foreach<VulkanWindow>(world, [&](VulkanWindow* win) { win->update_events(); });
 	}
 };
 }  // namespace mephisto

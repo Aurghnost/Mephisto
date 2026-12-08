@@ -18,17 +18,6 @@ class Context {
 	Context(const Context&) = default;
 	Context();
 	~Context();
-	void initialize(VkSurfaceKHR surface) {
-		setup_debug_messenger();
-		pick_physical_device(
-			surface);  // indépendant de fenêtre (seulement de système de fenêtrage)
-		create_logical_device();
-		create_render_pass();
-		initialized = true;
-	}
-
-	bool initialized;
-
 	inline VkInstance instance() { return _instance; }
 
 	inline VkPhysicalDevice physical_device() { return _physical_device; }
@@ -46,6 +35,7 @@ class Context {
 	inline QueueFamilyIndices qfi() { return _qfi; }
 
    private:
+
 	VkInstance _instance;
 	VkPhysicalDevice _physical_device;
 	VkDevice _logical_device;

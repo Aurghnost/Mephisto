@@ -1,34 +1,33 @@
-#pragma once
-#ifndef _MEPHISTO_SYSTEM_WINDOW_HPP_INCLUDED
-#define _MEPHISTO_SYSTEM_WINDOW_HPP_INCLUDED
+#ifndef _MEPHISTO_VULKAN_X_UTILS_H_INCLUDED
+#define _MEPHISTO_VULKAN_X_UTILS_H_INCLUDED
 
 #include <cstring>
-#include <iostream>
-#include <string>
+#include <stdexcept>
 
-extern "C" {
-#include <vulkan/vulkan.h>
-#if defined(_WIN32)
-#elif defined(__linux__)
+#if defined(__linux__)
 #include <mephisto/input/xkb.h>
 #include <xcb/sync.h>
 #include <xcb/xcb.h>
-#elif defined(__ANDROID__)
 #endif
-}
 
 #include <mephisto/input/inputevent.hpp>
-#include <mephisto/vulkan/swapchain.hpp>
 
 namespace mephisto {
-using namespace vulkan;
+	
 class Window {
    public:
-	enum Flags { NoFlags = 0x0, FullScreen = 0x1, Resizable = 0x2 };
+	enum class Flags : unsigned int { 
+		None = 0, 
+		FullScreen = 1 << 0, 
+		Resizable = 1 << 1, 
+		NoMap = 1 << 2,
+		NoInput = 1 << 3,
+		NoCaption = 1 << 4
+	};
 
-	Window(unsigned short width, unsigned short height, const char* caption, Flags flags,
-		   Context& context);
+	Window(unsigned short width, unsigned short height, const char* caption, Flags flags);
 	~Window();
+
 
 #if defined(__linux__)
 	xcb_connection_t* connection() { return _connection; }
@@ -42,19 +41,18 @@ class Window {
 	void set_height(unsigned short int height);
 	void rename(const char* caption);
 
+	inline Flags flags() const { return _flags; }
+
 	void update_events();
 
 	const char* caption;
 	InputEvent inputevent;
 
-	VkSurfaceKHR surface() { return _vulkan.surface; }
-
-	void initialize() { _vulkan.swapchain.create(&_vulkan.context, _vulkan.surface); }
-
-	inline Swapchain& swapchain() { return _vulkan.swapchain; }
-
    private:
-	void create_surface();
+	void create_window(unsigned short width, unsigned short height, Flags flags);
+	void create_screen(Flags flags);
+
+	Flags _flags;
 
 	unsigned short int _width;
 	unsigned short int _height;
@@ -78,13 +76,22 @@ class Window {
 	} _sync;
 #endif
 
-	// Graphics support
-	struct {
-		Context& context;
-		VkSurfaceKHR surface;
-
-		Swapchain swapchain;
-	} _vulkan;
 };
-}  // namespace mephisto
+	constexpr Window::Flags operator|(Window::Flags a, Window::Flags b) {
+		return static_cast<Window::Flags>(
+			static_cast<unsigned int>(a) |
+			static_cast<unsigned int>(b)
+		);
+	}
+	constexpr Window::Flags operator&(Window::Flags a, Window::Flags b) {
+		return static_cast<Window::Flags>(
+			static_cast<unsigned int>(a) &
+			static_cast<unsigned int>(b)
+		);
+	}
+
+	constexpr bool operator!(Window::Flags f) {
+		return f == Window::Flags::None;
+	}
+}
 #endif

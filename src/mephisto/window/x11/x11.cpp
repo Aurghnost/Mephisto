@@ -1,31 +1,40 @@
-#include "mephisto/window/window.hpp"
+
+#include "mephisto/window/x11/x11.hpp"
 
 using namespace mephisto;
 
-Window::Window(unsigned short width, unsigned short height, const char *caption, Flags flags,
-			   Context &context)
-	: caption(caption), _vulkan{context = context} {
+void Window::create_screen(Flags flags) {
 #if defined(__linux__)
 	int screen_prefer = 0;
-	_connection = xcb_connect(nullptr, &screen_prefer);
+	_connection = xcb_connect(nullptr, !(flags & Flags::NoMap) ? &screen_prefer : nullptr );
 	if (xcb_connection_has_error(_connection)) {
 		throw std::runtime_error("XCB connection error");
 	}
 	_setup = xcb_get_setup(_connection);
-	// xcb_show_keyboard_mapping(_connection, _setup);
-	// Initialize the X Keyboard (xkb) support extention
-	xcb_xkb_use_extension(_connection, XCB_XKB_MAJOR_VERSION, XCB_XKB_MINOR_VERSION);
 
-	// Set the per client detectable auto repeat flag
-	xcb_xkb_per_client_flags(_connection, XCB_XKB_ID_USE_CORE_KBD,
-							 XCB_XKB_PER_CLIENT_FLAG_DETECTABLE_AUTO_REPEAT, 1, 0, 0, 0);
+	if (!(flags & Flags::NoInput)) {
+		// xcb_show_keyboard_mapping(_connection, _setup);
+		// Initialize the X Keyboard (xkb) support extention
+		xcb_xkb_use_extension(_connection, XCB_XKB_MAJOR_VERSION, XCB_XKB_MINOR_VERSION);
+
+		// Set the per client detectable auto repeat flag
+		xcb_xkb_per_client_flags(_connection, XCB_XKB_ID_USE_CORE_KBD,
+								XCB_XKB_PER_CLIENT_FLAG_DETECTABLE_AUTO_REPEAT, 1, 0, 0, 0);
+	}
 	xcb_screen_iterator_t iter = xcb_setup_roots_iterator(_setup);
 	for (int s = screen_prefer; s > 0; s--) xcb_screen_next(&iter);
 	_screen = iter.data;
+#endif
+}
 
+void Window::create_window(unsigned short width, unsigned short height, Flags flags) {
+#if defined(__linux__)
 	_winref = xcb_generate_id(_connection);
 
-	uint32_t event_mask = XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK;
+	uint32_t event_mask = XCB_CW_BACK_PIXEL; 
+
+	if (!(flags & Flags::NoInput))
+		event_mask |= XCB_CW_EVENT_MASK;
 
 	uint32_t values_list[] = {_screen->black_pixel, 0};
 
@@ -40,7 +49,16 @@ Window::Window(unsigned short width, unsigned short height, const char *caption,
 										// 'XCB_WINDOW_CLASS_INPUT_OUTPUT', or
 										// 'XCB_WINDOW_CLASS_INPUT_ONLY'
 		_screen->root_visual, event_mask, values_list);
+#endif
+}
 
+Window::Window(unsigned short width, unsigned short height, const char *caption, Flags flags)
+	: caption(caption), _flags(flags) {
+	create_screen(flags);
+	create_window(width, height, flags);
+
+#if defined(__linux__)
+	if (!(flags & Flags::NoCaption)) {
 	xcb_change_property(
 		_connection,
 		// XCB_PROP_MODE_REPLACE (Discard the previous property value and store the new data)
@@ -51,6 +69,7 @@ Window::Window(unsigned short width, unsigned short height, const char *caption,
 		XCB_ATOM_STRING,   // type of the property (an atom)
 		8,				   // format -> specify 'caption' data size (8, 16 or 32)
 		(uint32_t)strlen(caption), caption);
+	}
 
 	xcb_intern_atom_cookie_t wmDeleteCookie =
 		xcb_intern_atom(_connection, 0, strlen("WM_DELETE_WINDOW"), "WM_DELETE_WINDOW");
@@ -94,25 +113,26 @@ Window::Window(unsigned short width, unsigned short height, const char *caption,
 	// _props._net_w_sync_request_counter, XCB_ATOM_CARDINAL, 32, 1, &_sync.counter);
 
 	// voir l. 341 de xproto.h dans l'include de XCB pour l'énumération
-	uint32_t mask = XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_KEY_PRESS |
-					XCB_EVENT_MASK_KEY_RELEASE | XCB_EVENT_MASK_KEYMAP_STATE |
-					XCB_EVENT_MASK_ENTER_WINDOW | XCB_EVENT_MASK_LEAVE_WINDOW |
-					XCB_EVENT_MASK_STRUCTURE_NOTIFY | XCB_EVENT_MASK_POINTER_MOTION |
-					XCB_EVENT_MASK_PROPERTY_CHANGE;
-	xcb_change_window_attributes(_connection, _winref, XCB_CW_EVENT_MASK, &mask);
 
-	xcb_map_window(_connection, _winref);
+	if (!(flags & Flags::NoInput)) {
+		uint32_t mask = XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_KEY_PRESS |
+						XCB_EVENT_MASK_KEY_RELEASE | XCB_EVENT_MASK_KEYMAP_STATE |
+						XCB_EVENT_MASK_ENTER_WINDOW | XCB_EVENT_MASK_LEAVE_WINDOW |
+						XCB_EVENT_MASK_STRUCTURE_NOTIFY | XCB_EVENT_MASK_POINTER_MOTION |
+						XCB_EVENT_MASK_PROPERTY_CHANGE;
+		xcb_change_window_attributes(_connection, _winref, XCB_CW_EVENT_MASK, &mask);
+	}
+
+	if (!(flags & Flags::NoMap)) {
+		xcb_map_window(_connection, _winref);
+	}
 	xcb_flush(_connection);
 #endif
 
 	inputevent.type = InputEvent::Unknown;
-
-	create_surface();
 }
 
 Window::~Window() {
-	_vulkan.swapchain.cleanup(_vulkan.context.logical_device());
-	vkDestroySurfaceKHR(_vulkan.context.instance(), _vulkan.surface, nullptr);
 #if defined(__linux__)
 	if (_connection) {
 		if (_winref) {
@@ -155,18 +175,3 @@ void Window::update_events() {
 	free(event);
 }
 
-void Window::create_surface() {
-#if defined(__linux__)
-	VkXcbSurfaceCreateInfoKHR surfaceCreateInfo = {};
-	surfaceCreateInfo.sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR;
-	surfaceCreateInfo.pNext = NULL;
-	surfaceCreateInfo.flags = 0;
-	surfaceCreateInfo.connection = _connection;
-	surfaceCreateInfo.window = _winref;
-	VkResult result = vkCreateXcbSurfaceKHR(_vulkan.context.instance(), &surfaceCreateInfo, NULL,
-											&_vulkan.surface);
-	if (result != VK_SUCCESS) {
-		throw std::runtime_error("Failed to create XCB surface");
-	}
-#endif
-}
