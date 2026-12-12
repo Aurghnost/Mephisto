@@ -1,15 +1,19 @@
-# Input System
-- The keyboard autorepeat (when keeping a key pressed) has a very low frequency compared to a typical game FPS. One necessarily needs to keep the input until the effective update (id est : if a key is not released after being pressed, it should not be released by default when no event is received).
+# Entity Components System (ECS)
+- Parallelize independents components systems
+- scene graph
+- find a way to allow any count of archetypes/of components
+- differentiate between components with no data and components with data, to allow more components count
+- events observers
+- add conditions to queries and ability to specify the query cache data structure for optimization
 
 # Data structures
-- Optimized hash table
+- Optimized hash table to replace std::unordered_map
 - V-Partitions (see the Nanite article)
 - Bounding volume hierarchy within scenes graph
-- Optimizing bits set representation with *y-fast-tries*
+- TO TEST AND BENCHMARK : optimizing bits set representation with *y-fast-tries*
 
 # Files
 Files formats to read:
-- JSON => needed for configuration files, parameters, etc...
 - OBJ => needed for basic mesh testing
 - TTF or OTF => font families
 
@@ -20,10 +24,9 @@ Files formats to read:
 	- In buffers copy, wait using fences allows to parallelize fills
 	- Needs to create a custom memory allocator to use only once vkAllocateMemory and uses offsets to simulate multiple allocations
 	- store multiple buffers in one using offsets to be more cache-friendly
-	- Si certains blocs mémoires ne sont pas utilisés pour les opérations de rendu et sont *refreshed*, les réutiliser permet aussi d'être cache-friendly et donc d'aller plus vite (connu sous le nom d'*aliasing*)
-	- add index buffering 
+	- *aliasing* : if some memory blocks aren't used for rendering operations *and* are refreshed, it should be possible to reuse them
 - Graphics Pipeline :
-	- Add JSON building files to configure pipeline (shaders, parameters, ...)
+	- Add building files to configure pipeline (shaders, parameters, ...)
 	- **Minimizing** pipelines count 
 - Context :
 	- Context configuration file
@@ -39,19 +42,3 @@ Files formats to read:
 - Stencil buffering
 - Loading models
 - Geometric Instancing
-
-# Application architecture 
-- Parallelize independents components systems
-
-<!-- # Signal System (?) --> <!---->
-<!-- Ajouter un système de communication par signal à l'intérieur d'une application. Cela simplifiera grandement la programmation des entités et le design -->
-<!---->
-<!-- Deux types de signaux : -->
-<!-- - Signaux synchrones -->
-<!-- - Signaux asynchrones -->
-<!---->
-<!-- Asynchrones : plus simple. Les signaux sont traités dès que possible et on n'a pas de préoccupation d'ordonnancement. -->
-<!---->
-<!-- Synchrones : Paquets sous forme de file. -->
-<!---->
-<!-- Par ailleurs, les entités doivent pouvoir faire efficacement la distinction entre un signal qui leur est destiné ou un signal qui ne l'est pas. Si on  a un paquet de $n$ signaux à traiter, il faut pour une entité fixée pouvoir sélectionner tous les $k$ signaux dont il existe une fonction pour les traiter. Idée : table de hachage des $n$ signaux selon leur identifiant -->

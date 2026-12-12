@@ -1,11 +1,11 @@
-#include "mephisto/ecs/world.hpp"
+#include "mephisto/core/ecs/world.hpp"
 
 #include "../../test_types.hpp"
-#include "mephisto/collections/slotmap.hpp"
-#include "mephisto/ecs/component.hpp"
-#include "mephisto/ecs/componentset.hpp"
-#include "mephisto/ecs/types.hpp"
-#include "mephisto/tests/unittest.hpp"
+#include "mephisto/core/collections/slotmap.hpp"
+#include "mephisto/core/ecs/component.hpp"
+#include "mephisto/core/ecs/componentset.hpp"
+#include "mephisto/core/ecs/types.hpp"
+#include "mephisto/test/unittest.hpp"
 
 using namespace mephisto;
 using namespace ecs;

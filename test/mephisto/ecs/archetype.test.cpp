@@ -1,7 +1,7 @@
-#include "mephisto/ecs/archetype.hpp"
+#include "mephisto/core/ecs/archetype.hpp"
 
 #include "../../test_types.hpp"
-#include "mephisto/tests/unittest.hpp"
+#include "mephisto/test/unittest.hpp"
 
 using namespace mephisto;
 using namespace ecs;
@@ -44,7 +44,7 @@ void deletion(Unittest& unit) {
 
 	arch.add_undefined(0);
 	unit.assert(arch.size() == 1);
-	arch.remove(0);
+	arch.kill(0);
 	unit.assert(arch.size() == 0);
 }
 

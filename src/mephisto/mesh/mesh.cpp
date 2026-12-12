@@ -3,86 +3,30 @@
 using namespace mephisto;
 using namespace vulkan;
 
-RegisterRessource(Mesh);
+Mesh::Mesh(const char* filename) {}
 
-Mesh::Mesh() {
+Mesh::~Mesh() {}
 
-}
+void Mesh::add_vertex(Vertex v) { _vertices.push_back(v); }
 
-Mesh::Mesh(const char* filename) { // depuis un fichier OBJ // TODO : étendre joliment à d'autres types
-	
-}
+void Mesh::add_indice(uint16_t i) { _indices.push_back(i); }
 
-Mesh::~Mesh() {
-}
+std::vector<Vertex> Mesh::get_vertices() { return _vertices; }
 
-void Mesh::destroy() {
-	_ibo.destroy();
-	_vbo.destroy();
-}
+std::vector<uint16_t> Mesh::get_indices() { return _indices; }
 
-void Mesh::add_vertex(Vertex v) {
-	_vertices.push_back(v);
-}
+MeshBuffer::MeshBuffer(Context& context, VkCommandPool cp, Mesh& mesh)
+	: _context(context),
+	  _vertices_size(mesh.get_vertices().size()),
+	  _indices_size(mesh.get_indices().size()),
+	  _vbo(Buffer::from<Vertex>(context, cp, mesh.get_vertices(),
+								VK_BUFFER_USAGE_VERTEX_BUFFER_BIT)),
+	  _ibo(Buffer::from<uint16_t>(context, cp, mesh.get_indices(),
+								  VK_BUFFER_USAGE_INDEX_BUFFER_BIT)) {}
+MeshBuffer::~MeshBuffer() {}
 
-void Mesh::add_indice(uint16_t i) {
-	_indices.push_back(i);
-}
+VkBuffer MeshBuffer::vbo() { return _vbo.buffer(); }
+VkBuffer MeshBuffer::ibo() { return _ibo.buffer(); }
 
-// TODO : optimiser pour être sûr qu'il n'y a pas de copie
-std::vector<Vertex> Mesh::get_vertices() {
-	return _vertices;
-}
-
-// TODO : optimiser pour être sûr qu'il n'y a pas de copie
-std::vector<uint16_t> Mesh::get_indices() {
-	return _indices;
-}
-
-
-Buffer Mesh::get_vbo() {
-	return _vbo;
-}
-
-Buffer Mesh::get_ibo() {
-	return _ibo;
-}
-
-void Mesh::create_index_buffer(Context *context, VkCommandPool cp) {
-	VkDeviceSize bufferSize = sizeof(_indices[0]) * _indices.size();
-
-	Buffer staging(context, cp, bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
-		VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-		VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-
-	staging.fill(_indices.data());
-
-	_ibo = Buffer(context, cp, bufferSize,
-		VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-		VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
-		VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-	
-	_ibo.copy(staging);
-
-	staging.destroy();
-}
-
-void Mesh::create_vertex_buffer(Context* context, VkCommandPool cp) {
-	VkDeviceSize bufferSize = sizeof(_vertices[0]) * _vertices.size();
-
-	Buffer staging(context, cp, bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-		VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-		VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-
-	staging.fill(_vertices.data());
-
-	_vbo = Buffer(context, cp, bufferSize,
-		VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-		VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-		VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-	
-	_vbo.copy(staging);
-
-	staging.destroy();
-}
-
+std::size_t MeshBuffer::indices_size() const { return _indices_size; }
+std::size_t MeshBuffer::vertices_size() const { return _vertices_size; }

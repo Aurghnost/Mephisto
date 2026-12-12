@@ -1,24 +1,67 @@
 # $(VERBOSE).SILENT:
+#########################
+# Project configuration #
+#########################
 SRC_DIR=src
 INC_DIR=include
 MODS_DIR=modules
 TEST_DIR=test
 LD_DIR=ldscripts
-LIB_DIR=lib
-ELF_NAME=app
 TEMPLATE_DIR=templates
 DOCS_DIR=doc
 DEMOS_DIR=demos
+LIB_DIR=lib
+ELF_NAME=app
 LIB_NAME=libmephisto
 
-# Compilateurs C et C++
+ADDITIONNAL_FILES = Makefile LICENSE README.md TODO.md .clang-format
+
+# C/C++ Compilers
 CPREPROC = gcc -E
 CC = gcc
 CPPC = g++
 LINKER = ld
 
-# Répertoires des builds (a priori inutile d'y toucher)
+# Build directory
 BUILD_ROOT = build
+
+GLOBAL_INCLUDES = # a priori toujours vide
+
+LINKER_SCRIPT_TEMPLATE=link.template.ld
+
+# Extensions
+EXT_TO_COMPILE = c cpp 
+EXT_MODULES = cppm
+EXT_INCLUDES = h hpp tpp
+EXT_OTHERS = json frag vert geom tesc tese comp glsl
+
+# project specific libraries
+LDLIBS = xcb xcb-sync xcb-xkb  vulkan
+
+# project environnment variables, you can add any
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+export ASAN_OPTIONS=detect_leaks=1:fast_unwind_on_malloc=0:malloc_context_size=40 
+
+# C/C++ project flags
+CFLAGS = 
+
+CPPFLAGS = -std=c++26 -freflection -fmodules-ts 
+
+##################
+# Implementation #
+##################
+
+PROJECT_FILES = \
+	$(INC_DIR)\
+	$(SRC_DIR)\
+	$(MODS_DIR)\
+	$(TEST_DIR)\
+	$(LD_DIR)\
+	$(TEMPLATE_DIR)\
+	$(DOCS_DIR)\
+	$(DEMOS_DIR)\
+	$(ADDITIONNAL_FILES)
+
 OBJ_DIR := $(BUILD_ROOT)/obj
 BIN_DIR := $(BUILD_ROOT)/bin
 TESTS_BUILD = $(BUILD_ROOT)/$(TEST_DIR)
@@ -27,41 +70,14 @@ DEMOS_BUILD = $(BUILD_ROOT)/$(DEMOS_DIR)
 DEMOS_OBJ_DIR = $(DEMOS_BUILD)/obj
 DEMOS_BIN_DIR = $(DEMOS_BUILD)/bin
 
-# TODO : système en isolation
+LINKER_SCRIPT = $(BUILD_ROOT)/link.ld
+
+# TODO: système en isolation
 # Répertoire racine lors de l'exécution de tests : 
 TESTS_EXECUTION_DIR=$(BUILD_ROOT)/tests_exec
 
-GLOBAL_INCLUDES = # a priori toujours vide
-
-LINKER_SCRIPT_TEMPLATE=link.template.ld
-LINKER_SCRIPT = $(BUILD_ROOT)/link.ld
-
-# Extensions
-EXT_TO_COMPILE = c cpp 
-EXT_MODULES = cppm
-EXT_INCLUDES = h hpp tpp
-EXT_OTHERS = json frag vert geom tesc tese comp glsl
-
-# Librairies à ajouter au projet
-LDLIBS = xcb xcb-sync xcb-xkb  vulkan
-
-export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
-export ASAN_OPTIONS=detect_leaks=1:fast_unwind_on_malloc=0:malloc_context_size=40 
-
-# Drapeaux des compilateurs C et C++
-CFLAGS = -masm=intel -mfpmath=sse  -mfma -m64 # Y a les extensions MMX, SSE1, SSE2 et AVX
-CFLAGS += -mmmx -msse -msse2 -mavx2 # extensions d'instructions SIMD sur les flottants
-CFLAGS += -mrdrnd -mrdseed # extensions pour les générations aléatoires physiques
-
-CPPFLAGS = -std=c++26 -freflection -fmodules-ts # -masm=intel -mfpmath=sse  -mfma -m64 # Y a les extensions MMX, SSE1, SSE2 et AVX
-CPPFLAGS += -mmmx -msse -msse2 -mavx2 # extensions d'instructions SIMD sur les flottants
-CPPFLAGS += -mrdrnd -mrdseed # extensions pour les générations aléatoires physiques
-
-###############################################
-# LE CODE CI-DESSOUS NE DOIT PAS ETRE MODIFIE #
-###############################################
-
 PRECOMPILED_MACROS = -D__PROJECT_DIRECTORY__=\"$(shell pwd)\"
+
 
 DEFAULT_FLAGS = -Wall -Wextra -Wconversion -Wno-unused-parameter -Wno-unused-function -Wno-sign-conversion -Wdouble-promotion
 DEFAULT_FLAGS += -I$(INC_DIR) -I$(TEMPLATE_DIR) -I$(MODS_DIR) $(foreach i, $(GLOBAL_INCLUDES), -include $(i))
@@ -222,22 +238,6 @@ $(LINKER_SCRIPT): $(LD_DIR)/$(LINKER_SCRIPT_TEMPLATE) | $(BUILD_ROOT)
 format:
 	clang-format --assume-filename=filename.h $(SRC) $(INC) $(TESTS_SRC)  -i --style=file 
 
-
-.phony: help
-help:
-	@echo "OPTIONS :"
-	@echo "- BUILD=(debug|release) : specify if compiling must be in debug of release mode, default is 'debug'"
-	@echo "Commands :"
-	@echo "- run : compile and run the executable"
-	@echo "- clean : clean (no shit !?) your compiled code to get only the sources"
-	@echo "- genstaticlib : generate a library from your project code as '$(BIN_DIR)/$(LIB_NAME).a'"
-	@echo "- help : display this (hopefully) helping message"
-	@echo "- count : count the number of lines of your project, just to show off in front of 'friends' because you have none."
-	@echo "EXAMPLES :"
-	@echo "- make test"
-	@echo "- make run BUILD=release"
-	@echo "- make genstaticlib BUILD=release"
-	@echo "- make clean"
 .phony: clean
 clean:
 	@echo "Cleaning build artifacts of the '$(BUILD_ROOT)' directory"

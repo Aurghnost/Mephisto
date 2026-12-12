@@ -1,7 +1,7 @@
-#include <mephisto/collections/sparseset.hpp>
+#include <mephisto/core/collections/sparseset.hpp>
 
 #include "../../test_types.hpp"
-#include "mephisto/tests/unittest.hpp"
+#include "mephisto/test/unittest.hpp"
 
 using namespace mephisto;
 

@@ -1,8 +1,7 @@
-#include "mephisto/ecs/system.hpp"
-
 #include "../../test_types.hpp"
-#include "mephisto/ecs/world.hpp"
-#include "mephisto/tests/unittest.hpp"
+#include "mephisto/core/ecs/pipeline.hpp"
+#include "mephisto/core/ecs/world.hpp"
+#include "mephisto/test/unittest.hpp"
 
 using namespace mephisto;
 using namespace ecs;
@@ -15,7 +14,7 @@ class TransformSystem : public System {
 
 	void run(World& world) override {
 		_run_counter++;
-		_query.foreach<Transform>(world, [&](Transform* t) {
+		query().foreach<Transform>(world, [&](Transform* t) {
 			t->x += _run_counter;
 			t->y += _run_counter;
 			t->z += _run_counter;

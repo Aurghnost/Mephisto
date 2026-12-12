@@ -3,11 +3,12 @@
 
 C++ toy game engine with a learning goal and amateur game production. 
 
-For the moment, used technologies are :
-- C++26 (needed for types reflection)
+# Dependencies (Debian/Ubuntu)
+
 - XCB for X11
 - Vulkan
-- GCC and Make for compiling
+- GCC recent enough for C++26 support 
+- Make
 
 # Compiling and running
 
