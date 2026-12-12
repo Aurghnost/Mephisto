@@ -2,9 +2,7 @@
 
 using namespace mephisto;
 
-vulkan::Vertex::Vertex() {
-
-}
+vulkan::Vertex::Vertex() {}
 vulkan::Vertex::Vertex(float px, float py, float pz, float r, float g, float b) {
 	m_pos[0] = px;
 	m_pos[1] = py;
@@ -15,6 +13,4 @@ vulkan::Vertex::Vertex(float px, float py, float pz, float r, float g, float b) 
 	m_color[2] = b;
 }
 
-vulkan::Vertex::~Vertex() {
-
-}
+vulkan::Vertex::~Vertex() {}
