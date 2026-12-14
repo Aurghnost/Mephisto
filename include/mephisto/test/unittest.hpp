@@ -5,8 +5,8 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
 
+#include <filesystem>
 #include <iostream>
 #include <source_location>
 #include <utility>
@@ -80,7 +80,7 @@ class Unittest {
 	}
 
 	void display(TestContext tc);
-	void run(std::ostream &out);
+	void run(std::ostream &out = std::cerr);
 
    private:
 	unsigned _test_index;			  //! Currently running test procedure
