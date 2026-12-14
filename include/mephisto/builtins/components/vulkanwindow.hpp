@@ -36,6 +36,8 @@ class VulkanWindow : public Window {
 
 	VkSurfaceKHR surface() { return _surface; }
 
+	VkFormat format() { return _swapchain.surface_format(); }
+
 	void initialize() { _swapchain.create(&_context, _surface); }
 
 	inline Swapchain& swapchain() { return _swapchain; }

@@ -3,6 +3,9 @@
 #include "mephisto/builtins/components/renderer.hpp"
 #include "mephisto/builtins/components/transform.hpp"
 #include "mephisto/gpu/vulkan/swapchain.hpp"
+#include "mephisto/gpu/vulkan/utils.hpp"
+
+#include <cassert>
 
 using namespace mephisto;
 using namespace vulkan;
@@ -103,39 +106,63 @@ void MeshRenderer::run(ecs::World& world) {
 
 	_command_pool.begin(command_buffer);
 
-	VkRenderPassBeginInfo renderPassInfo{};
-	renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-	renderPassInfo.renderPass = _context.render_pass();
-	renderPassInfo.framebuffer = swapchain.get_framebuffer(imageIndex);
+	// Transition the image layout for rendering
+    transition_image_layout(
+        _command_pool, swapchain.image(imageIndex),
+		VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        0,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+		VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+    );
 
-	renderPassInfo.renderArea.offset = {0, 0};
-	renderPassInfo.renderArea.extent = swapchain.get_extent();
+	   // Set up the color attachment
+	VkClearValue clearColor = {.color = {.float32 = {0.0f, 0.0f, 0.0f, 1.0f}}};
+	VkRenderingAttachmentInfo attachmentInfo = {};
+	attachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+	attachmentInfo.imageView   = swapchain.image_view(imageIndex);
+	attachmentInfo.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+	attachmentInfo.loadOp      = VK_ATTACHMENT_LOAD_OP_CLEAR;
+	attachmentInfo.storeOp     = VK_ATTACHMENT_STORE_OP_STORE;
+	attachmentInfo.clearValue  = clearColor;
 
-	VkClearValue clearColor[] = {{.color = {.float32 = {0.0f, 0.0f, 0.0f, 1.0f}}},
-								 {.depthStencil = {.depth = 1.0, .stencil = 0}}};
-	renderPassInfo.clearValueCount = 1;
-	renderPassInfo.pClearValues = clearColor;
+	   // Set up the rendering info
+	   VkRenderingInfo renderingInfo{};
+	renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+	renderingInfo.renderArea.offset = {0, 0};
+	renderingInfo.renderArea.extent = swapchain.extent();
+	renderingInfo.layerCount           = 1;
+	renderingInfo.colorAttachmentCount = 1;
+	renderingInfo.pColorAttachments    = &attachmentInfo;
 
-	vkCmdBeginRenderPass(command_buffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+	   // Begin rendering
+	vkCmdBeginRendering(command_buffer, &renderingInfo);
 
 	VkViewport viewport{};
 	viewport.x = 0.0f;
 	viewport.y = 0.0f;
-	viewport.width = static_cast<float>(swapchain.get_extent().width);
-	viewport.height = static_cast<float>(swapchain.get_extent().height);
+	viewport.width = static_cast<float>(swapchain.extent().width);
+	viewport.height = static_cast<float>(swapchain.extent().height);
 	viewport.minDepth = 0.0f;
 	viewport.maxDepth = 1.0f;
 	vkCmdSetViewport(command_buffer, 0, 1, &viewport);
 
 	VkRect2D scissor{};
 	scissor.offset = {0, 0};
-	scissor.extent = swapchain.get_extent();
+	scissor.extent = swapchain.extent();
 	vkCmdSetScissor(command_buffer, 0, 1, &scissor);
 
 	_camera.set_aspect_ratio(_window.aspect_ratio());
+
 	render_world_record(world, command_buffer);
 
-	vkCmdEndRenderPass(command_buffer);
+	vkCmdEndRendering(command_buffer);
+
+	transition_image_layout(
+        _command_pool, swapchain.image(imageIndex),
+		VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+		VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0,
+		VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT
+    );
+
 	if (vkEndCommandBuffer(command_buffer) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to record command buffer !");
 	}

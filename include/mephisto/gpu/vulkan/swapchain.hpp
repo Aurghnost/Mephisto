@@ -31,10 +31,12 @@ class Swapchain {
 	void create(Context* context, VkSurfaceKHR surface);
 	void recreate(Context* context, VkSurfaceKHR surface);
 
-	VkFormat get_surface_format();
-	VkExtent2D get_extent();
-	VkFramebuffer get_framebuffer(uint32_t image_index);
-	VkSwapchainKHR get_swapchain();
+	VkFormat& surface_format();
+	VkExtent2D extent();
+	VkFramebuffer framebuffer(uint32_t image_index);
+	VkImageView image_view(uint32_t image_index);
+	VkImage image(uint32_t image_index);
+	VkSwapchainKHR swapchain();
 
 	void cleanup(VkDevice logical_device);
 

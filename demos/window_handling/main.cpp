@@ -54,14 +54,12 @@ int main(int argc, char *argv[]) {
 	// Context and graphics pipeline are global resources
 	vulkan::Context context;
 	vulkan::CommandPool transient_command_pool(context, VK_COMMAND_POOL_CREATE_TRANSIENT_BIT);
-	vulkan::Texture texture(context, transient_command_pool, Image("data/textures/diffuse.bmp"));
-	vulkan::GraphicsPipeline pipeline(context, "build/shaders/test.vert.spv", "build/shaders/test.frag.spv");
-	pipeline.update_texture(texture);
 
 	// A Mesh is a global resource, allowing it to be associated to multiple entities
 	Mesh quad = quad_mesh();
 	vulkan::MeshBuffer mb(context, transient_command_pool, quad);
 
+	vulkan::Texture texture(context, transient_command_pool, Image("data/textures/diffuse.bmp"));
 
 	// ECS
 	ecs::World world(1000, 5);
@@ -77,6 +75,10 @@ int main(int argc, char *argv[]) {
 
 	// Initializing a vulkan-based mesh renderer system
 	VulkanWindow& window = graphical_win.get<VulkanWindow>();
+
+	vulkan::GraphicsPipeline pipeline(context, window.swapchain().surface_format(), "build/shaders/test.vert.spv", "build/shaders/test.frag.spv");
+
+	pipeline.update_texture(texture);
 
 	Camera camera(math::rad(45.0f), window.aspect_ratio(), 0.1f);
 	camera.set_position(math::Vector<3>{0.0f, 1.0f, 2.f});

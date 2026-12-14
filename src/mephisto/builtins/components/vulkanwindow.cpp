@@ -38,7 +38,7 @@ void VulkanWindow::create_surface() {
 }
 
 bool VulkanWindow::acquire_swapchain_image(VkSemaphore semaphore, uint32_t* imageIndex) {
-	VkResult result = vkAcquireNextImageKHR(_context.logical_device(), _swapchain.get_swapchain(),
+	VkResult result = vkAcquireNextImageKHR(_context.logical_device(), _swapchain.swapchain(),
 											UINT64_MAX, semaphore, VK_NULL_HANDLE, imageIndex);
 
 	bool acquired = false;
@@ -65,7 +65,7 @@ bool VulkanWindow::present_image(VkSemaphore* semaphore, const uint32_t* imageIn
 	presentInfo.waitSemaphoreCount = 1;
 	presentInfo.pWaitSemaphores = semaphore;
 
-	VkSwapchainKHR swapChains[] = {_swapchain.get_swapchain()};
+	VkSwapchainKHR swapChains[] = {_swapchain.swapchain()};
 	presentInfo.swapchainCount = 1;
 	presentInfo.pSwapchains = swapChains;
 	presentInfo.pImageIndices = imageIndex;

@@ -230,6 +230,7 @@ void GraphicsPipeline::create_pipeline(std::vector<char> vert_shader_code,
 	colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;	  // Optional
 	colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;  // Optional
 	colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;			  // Optional
+																	  //
 	VkPipelineColorBlendStateCreateInfo colorBlending{};
 	colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
 	colorBlending.logicOpEnable = VK_FALSE;
@@ -240,6 +241,12 @@ void GraphicsPipeline::create_pipeline(std::vector<char> vert_shader_code,
 	colorBlending.blendConstants[1] = 0.0f;	 // Optional
 	colorBlending.blendConstants[2] = 0.0f;	 // Optional
 	colorBlending.blendConstants[3] = 0.0f;	 // Optional
+	
+	VkPipelineRenderingCreateInfo pipeline_rendering_info{};
+	pipeline_rendering_info.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+	pipeline_rendering_info.colorAttachmentCount = 1;
+	pipeline_rendering_info.pColorAttachmentFormats = &_format;
+
 	VkGraphicsPipelineCreateInfo pipelineInfo{};
 	pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
 	pipelineInfo.stageCount = 2;
@@ -253,15 +260,17 @@ void GraphicsPipeline::create_pipeline(std::vector<char> vert_shader_code,
 	pipelineInfo.pColorBlendState = &colorBlending;
 	pipelineInfo.pDynamicState = &dynamic_state;
 	pipelineInfo.layout = _pipeline_layout;
-	pipelineInfo.renderPass = _context.render_pass();
+	pipelineInfo.renderPass = nullptr; // _context.render_pass();
 	pipelineInfo.subpass = 0;
 	pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;  // Optional
 	pipelineInfo.basePipelineIndex = -1;			   // Optional
+	pipelineInfo.pNext = &pipeline_rendering_info;
 
 	if (vkCreateGraphicsPipelines(_context.logical_device(), VK_NULL_HANDLE, 1, &pipelineInfo,
 								  nullptr, &_graphics_pipeline) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to create graphics pipeline !");
 	}
+
 
 	vkDestroyShaderModule(_context.logical_device(), frag_shader_module, nullptr);
 	vkDestroyShaderModule(_context.logical_device(), vert_shader_module, nullptr);
@@ -273,9 +282,10 @@ void GraphicsPipeline::update_uniform_buffer(struct UniformBufferObject ubo) {
 	}
 }
 
-GraphicsPipeline::GraphicsPipeline(Context& context, const std::string& vert_filename,
+GraphicsPipeline::GraphicsPipeline(Context& context, VkFormat& format, const std::string& vert_filename,
 								   const std::string& frag_filename)
 	: _context(context),
+		_format(format),
 	  _uniform_buffers(create_uniform_buffers(std::make_index_sequence<MAX_FRAMES_IN_FLIGHT>{})) {
 	create_descriptor_set_layout();
 	create_pipeline_layout();

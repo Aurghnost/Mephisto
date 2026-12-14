@@ -24,7 +24,7 @@ class Context {
 
 	inline VkDevice logical_device() { return _logical_device; }
 
-	inline VkRenderPass render_pass() { return _render_pass; }
+	// inline VkRenderPass render_pass() { return _render_pass; }
 
 	inline VkFormat format() { return _surface_format.format; }
 

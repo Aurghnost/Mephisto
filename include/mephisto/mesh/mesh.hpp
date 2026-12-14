@@ -11,7 +11,7 @@ extern "C" {
 }
 
 #include <mephisto/gpu/vulkan/buffer.hpp>
-#include <mephisto/gpu/vulkan/commands.hpp>
+#include <mephisto/gpu/vulkan/commandpool.hpp>
 #include <mephisto/gpu/vulkan/context.hpp>
 #include <mephisto/mesh/vertex.hpp>
 

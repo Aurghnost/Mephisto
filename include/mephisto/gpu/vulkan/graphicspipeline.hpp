@@ -19,7 +19,7 @@ namespace vulkan {
 struct UniformBufferObject {};
 class GraphicsPipeline {
    public:
-	GraphicsPipeline(Context& context, const std::string& vert_filename,
+	GraphicsPipeline(Context& context, VkFormat& format, const std::string& vert_filename,
 					 const std::string& frag_filename);
 	GraphicsPipeline(const GraphicsPipeline&) = default;
 	GraphicsPipeline(GraphicsPipeline&&) = default;
@@ -67,6 +67,7 @@ class GraphicsPipeline {
 	VkDescriptorSetLayout _descriptor_set_layout;
 	VkPipelineLayout _pipeline_layout;
 	VkPipeline _graphics_pipeline;
+	VkFormat& _format;
 
 	VkDescriptorPool _descriptor_pool;
 	std::array<VkDescriptorSet, MAX_FRAMES_IN_FLIGHT> _descriptors_set;

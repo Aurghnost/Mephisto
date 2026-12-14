@@ -27,7 +27,6 @@ class Texture {
 
 	void create_image(CommandPool &cp, uint32_t width, uint32_t height, VkImageTiling tiling,
 					  VkImageUsageFlags usage, VkMemoryPropertyFlags properties);
-	void transition_image_layout(CommandPool &cp, VkImageLayout oldLayout, VkImageLayout newLayout);
 	void copy_buffer_to_image(CommandPool &cp, VkBuffer buffer, uint32_t width, uint32_t height);
 };
 }  // namespace vulkan

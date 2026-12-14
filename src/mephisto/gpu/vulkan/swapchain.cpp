@@ -13,21 +13,28 @@ void Swapchain::recreate(Context* context, VkSurfaceKHR surface) {
 	cleanup(context->logical_device());
 	create_swap_chain(context->physical_device(), context->logical_device(), surface);
 	create_image_views(context->logical_device());
-	create_framebuffers(context->logical_device(), context->render_pass());
+	// create_framebuffers(context->logical_device(), context->render_pass());
 }
 
 void Swapchain::create(Context* context, VkSurfaceKHR surface) {
 	create_swap_chain(context->physical_device(), context->logical_device(), surface);
 	create_image_views(context->logical_device());
-	create_framebuffers(context->logical_device(), context->render_pass());
+	// create_framebuffers(context->logical_device(), context->render_pass());
 }
 
-VkFormat Swapchain::get_surface_format() { return m_swap_chain_surface_format; }
-VkExtent2D Swapchain::get_extent() { return m_swap_chain_extent; }
-VkFramebuffer Swapchain::get_framebuffer(uint32_t image_index) {
+VkFormat& Swapchain::surface_format() { return m_swap_chain_surface_format; }
+VkExtent2D Swapchain::extent() { return m_swap_chain_extent; }
+VkFramebuffer Swapchain::framebuffer(uint32_t image_index) {
 	return m_swap_chain_framebuffers[image_index];
 }
-VkSwapchainKHR Swapchain::get_swapchain() { return m_swap_chain; }
+VkImageView Swapchain::image_view(uint32_t image_index) {
+	return m_swap_chain_image_views[image_index];
+}
+
+VkImage Swapchain::image(uint32_t image_index) {
+	return m_swap_chain_images[image_index];
+}
+VkSwapchainKHR Swapchain::swapchain() { return m_swap_chain; }
 
 void Swapchain::create_framebuffers(VkDevice logical_device, VkRenderPass render_pass) {
 	m_swap_chain_framebuffers.resize(m_swap_chain_image_views.size());
@@ -49,9 +56,9 @@ void Swapchain::create_framebuffers(VkDevice logical_device, VkRenderPass render
 }
 
 void Swapchain::cleanup(VkDevice logical_device) {
-	for (auto framebuffer : m_swap_chain_framebuffers) {
-		vkDestroyFramebuffer(logical_device, framebuffer, nullptr);
-	}
+	// for (auto framebuffer : m_swap_chain_framebuffers) {
+	// 	vkDestroyFramebuffer(logical_device, framebuffer, nullptr);
+	// }
 	for (auto image_view : m_swap_chain_image_views) {
 		vkDestroyImageView(logical_device, image_view, nullptr);
 	}

@@ -7,7 +7,7 @@ extern "C" {
 #include <vulkan/vulkan.h>
 }
 
-#include <mephisto/gpu/vulkan/commands.hpp>
+#include <mephisto/gpu/vulkan/commandpool.hpp>
 #include <mephisto/gpu/vulkan/context.hpp>
 
 namespace mephisto {

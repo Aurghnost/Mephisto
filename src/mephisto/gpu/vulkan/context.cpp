@@ -57,10 +57,10 @@ Context::Context() {
 	_surface_format =
 		SwapChainSupportDetails::choose_swap_surface_format(_swapchain_support.formats);
 	create_logical_device();
-	create_render_pass();
+	// create_render_pass();
 }
 Context::~Context() {
-	vkDestroyRenderPass(_logical_device, _render_pass, nullptr);
+	// vkDestroyRenderPass(_logical_device, _render_pass, nullptr);
 	vkDestroyDevice(_logical_device, nullptr);
 	vkDestroyInstance(_instance, nullptr);
 }
@@ -76,7 +76,7 @@ VkInstance Context::create_instance() {
 	app_info.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
 	app_info.pEngineName = "MEPHISTO";
 	app_info.engineVersion = VK_MAKE_VERSION(0, 0, 1);
-	app_info.apiVersion = VK_API_VERSION_1_0;
+	app_info.apiVersion = VK_API_VERSION_1_4;
 	app_info.pNext = nullptr;
 
 	std::vector<const char*> enabled_extensions;
@@ -209,9 +209,14 @@ VkDevice Context::create_logical_device() {
 	VkPhysicalDeviceFeatures device_features{};
 	device_features.samplerAnisotropy = VK_TRUE;
 
+	VkPhysicalDeviceDynamicRenderingFeatures dynamic_rendering{};
+	dynamic_rendering.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES;
+	dynamic_rendering.dynamicRendering = VK_TRUE;
+
 	VkPhysicalDeviceRobustness2FeaturesEXT robustness2{};
 	robustness2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT;
 	robustness2.nullDescriptor = VK_TRUE;
+	robustness2.pNext = &dynamic_rendering;
 
 	VkDeviceCreateInfo create_info{};
 	create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
