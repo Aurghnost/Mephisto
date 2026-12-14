@@ -11,6 +11,7 @@ extern "C" {
 }
 
 #include <mephisto/gpu/vulkan/buffer.hpp>
+#include <mephisto/gpu/vulkan/commands.hpp>
 #include <mephisto/gpu/vulkan/context.hpp>
 #include <mephisto/mesh/vertex.hpp>
 
@@ -55,7 +56,7 @@ namespace vulkan {
  */
 class MeshBuffer {
    public:
-	MeshBuffer(Context& context, VkCommandPool cp, Mesh& mesh);
+	MeshBuffer(Context& context, CommandPool& cp, Mesh& mesh);
 	~MeshBuffer();
 
 	/**

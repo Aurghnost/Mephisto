@@ -1,4 +1,4 @@
-#include "mephisto/builtins/window/vulkanwindow.hpp"
+#include "mephisto/builtins/components/vulkanwindow.hpp"
 
 using namespace mephisto;
 using namespace vulkan;

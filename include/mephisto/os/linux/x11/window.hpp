@@ -75,6 +75,8 @@ class Window {
 	void set_height(unsigned short int height);
 	void rename(const char* caption);
 
+	float aspect_ratio() { return (float)_size.width / (float)_size.height; }
+
 	inline Flags flags() const { return _flags; }
 
 	/**

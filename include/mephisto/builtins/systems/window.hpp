@@ -2,7 +2,7 @@
 #ifndef _MEPHISTO_WINDOW_HANDLER_HPP_INCLUDED
 #define _MEPHISTO_WINDOW_HANDLER_HPP_INCLUDED
 
-#include <mephisto/builtins/window/vulkanwindow.hpp>
+#include <mephisto/builtins/components/vulkanwindow.hpp>
 #include <mephisto/core/ecs/system.hpp>
 #include <mephisto/core/ecs/world.hpp>
 

@@ -12,14 +12,16 @@ extern "C" {
 #include <mephisto/mesh/mesh.hpp>
 #include <vector>
 
-#include "mephisto/builtins/window/vulkanwindow.hpp"
+#include "mephisto/builtins/components/camera.hpp"
+#include "mephisto/builtins/components/vulkanwindow.hpp"
 #include "mephisto/core/ecs/system.hpp"
 
 namespace mephisto {
+
 using namespace vulkan;
 class MeshRenderer : public ecs::System {
    public:
-	MeshRenderer(ecs::Query query, Context& context, VulkanWindow& window);
+	MeshRenderer(ecs::Query query, Context& context, VulkanWindow& window, Camera& camera);
 	~MeshRenderer();
 
 	static constexpr unsigned int MAX_FRAMES_IN_FLIGHT = 2;	 //! N-buffering
@@ -29,16 +31,20 @@ class MeshRenderer : public ecs::System {
 
    private:
 	//! Initialize GPU synchronization objects
-	void create_synchronization_objects(VkDevice device);
+	void create_synchronization_objects();
 
 	//! Record in a command buffer a mesh drawing command on a graphics pipeline
-	void record_command_buffer(VkCommandBuffer command_buffer, MeshBuffer* m, VkPipeline pipeline);
+	void record_command_buffer(VkCommandBuffer command_buffer, MeshBuffer& m,
+							   GraphicsPipeline& pipeline);
 
 	//! Submit the commands written in a command buffer to the GPU
 	VkResult submit(VkCommandBuffer* cb, VkSemaphore sem);
 
+	void render_world_record(ecs::World& world, VkCommandBuffer command_buffer);
+
 	Context& _context;		//! Vulkan Context
 	VulkanWindow& _window;	//! Vulkan-supported window to render on
+	Camera& _camera;		//! Camera defining the world view
 
 	uint32_t current_frame;	 //! currently frame of the MAX_FRAMES_IN_FLIGHT frames
 
@@ -54,6 +60,7 @@ class MeshRenderer : public ecs::System {
 		std::array<VkFence, MAX_FRAMES_IN_FLIGHT> fences_in_flight;
 	} sync;
 
+	CommandPool _command_pool;
 	std::array<VkCommandBuffer, MAX_FRAMES_IN_FLIGHT>
 		command_buffers;  //! Buffer to record drawing commands
 };

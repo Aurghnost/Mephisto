@@ -1,17 +1,20 @@
 #ifndef _MEPHISTO_BUILTINS_COMPONENTS_TRANSFORM_H_INCLUDED
 #define _MEPHISTO_BUILTINS_COMPONENTS_TRANSFORM_H_INCLUDED
 
+#include "mephisto/math/vector.hpp"
+
 namespace mephisto {
 /**
  * Represents an entity position and rotation in space
  */
 struct Transform {
-	float x;	  //! X coordinate
-	float y;	  //! Y coordinate
-	float z;	  //! Z coordinate
-	float rot_x;  //! Rotation around X axis
-	float rot_y;  //! Rotation around Y axis
-	float rot_z;  //! Rotation around Z axis
+	Transform() = default;
+	Transform(math::Vector<3> position) : position(position), scale{1.f, 1.f, 1.f} {}
+	Transform(math::Vector<3> position, math::Quaternion orientation)
+		: position(position), orientation(orientation), scale{1.f, 1.f, 1.f} {}
+	math::Vector<3> position;	   //! Space position
+	math::Quaternion orientation;  //! Orientation
+	math::Vector<3> scale;		   //! Scale along each axis
 };
 }  // namespace mephisto
 

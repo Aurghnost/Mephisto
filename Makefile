@@ -72,10 +72,6 @@ DEMOS_BIN_DIR = $(DEMOS_BUILD)/bin
 
 LINKER_SCRIPT = $(BUILD_ROOT)/link.ld
 
-# TODO: système en isolation
-# Répertoire racine lors de l'exécution de tests : 
-TESTS_EXECUTION_DIR=$(BUILD_ROOT)/tests_exec
-
 PRECOMPILED_MACROS = -D__PROJECT_DIRECTORY__=\"$(shell pwd)\"
 
 

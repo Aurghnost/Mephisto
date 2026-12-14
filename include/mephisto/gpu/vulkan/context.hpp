@@ -34,47 +34,29 @@ class Context {
 
 	inline QueueFamilyIndices qfi() { return _qfi; }
 
-	inline VkCommandPool main_command_pool() { return _command_pool.main; }
-	inline VkCommandPool transient_command_pool() { return _command_pool.transient; }
-
    private:
 	VkInstance _instance;
 	VkPhysicalDevice _physical_device;
 	VkDevice _logical_device;
+
 	QueueFamilyIndices _qfi;
 
-	// Probablement possible de ranger autre part :
+	// probably possible to put that somewhere else:
 	VkRenderPass _render_pass;
 
 	SwapChainSupportDetails _swapchain_support;
 	VkSurfaceFormatKHR _surface_format;
 
-	// Ça n'a rien à foutre là : (TODO URGENT pour éviter les bugs, notamment à la destruction)
-	// ce sont des outils nécessaires pour :
-	// le rendu
-	// les transferts mémoire
-	// de manière général, les "ordres"
-
-	struct {
-		VkCommandPool main;
-		VkCommandPool transient;
-	} _command_pool;
-	// ça peut être que c'est ok que ce soit là
-	VkQueue _graphics_queue;  // -> pour le rendu
-	VkQueue _present_queue;	  // -> pour la swapchain (presenting on surface)
+	VkQueue _graphics_queue;  // -> for rendering
+	VkQueue _present_queue;	  // -> for swapchain (presenting on surface)
 	///////////////////////////////////////////////////////////////////////////////////////////
-
-	void create_command_pool(VkCommandPool* cp, VkCommandPoolCreateFlags flags);
 
 	bool check_device_extensions(VkPhysicalDevice device);
 	int rate_device_suitability(VkPhysicalDevice device, VkSurfaceKHR surface);
-	void create_render_pass();
-	void create_instance();
-	void setup_debug_messenger();
-	void pick_physical_device(VkSurfaceKHR surface);
-	void create_logical_device();
-
-	void create_command_pools();
+	VkRenderPass create_render_pass();
+	VkInstance create_instance();
+	VkPhysicalDevice pick_physical_device(VkSurfaceKHR surface);
+	VkDevice create_logical_device();
 };
 }  // namespace vulkan
 }  // namespace mephisto

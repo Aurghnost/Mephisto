@@ -3,6 +3,7 @@
 #define _MEPHISTO_BUILTINS_COMPONENTS_RENDERER_H_INCLUDED
 
 #include "mephisto/gpu/vulkan/graphicspipeline.hpp"
+#include "mephisto/gpu/vulkan/texture.hpp"
 #include "mephisto/mesh/mesh.hpp"
 
 namespace mephisto {

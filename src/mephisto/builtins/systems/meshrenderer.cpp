@@ -1,4 +1,4 @@
-#include <mephisto/builtins/meshrenderer.hpp>
+#include <mephisto/builtins/systems/meshrenderer.hpp>
 
 #include "mephisto/builtins/components/renderer.hpp"
 #include "mephisto/builtins/components/transform.hpp"
@@ -7,11 +7,15 @@
 using namespace mephisto;
 using namespace vulkan;
 
-MeshRenderer::MeshRenderer(ecs::Query query, Context& context, VulkanWindow& window)
-	: ecs::System(query), _context(context), _window(window) {
+MeshRenderer::MeshRenderer(ecs::Query query, Context& context, VulkanWindow& window, Camera& camera)
+	: ecs::System(query),
+	  _context(context),
+	  _window(window),
+	  _camera(camera),
+	  _command_pool(context, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT) {
 	current_frame = 0;
 
-	create_synchronization_objects(_context.logical_device());
+	create_synchronization_objects();
 
 	submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 	waitStages[0] = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -22,18 +26,11 @@ MeshRenderer::MeshRenderer(ecs::Query query, Context& context, VulkanWindow& win
 
 	submitInfo.pWaitDstStageMask = waitStages;
 
-	VkCommandBufferAllocateInfo allocInfo{};
-	allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-	allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;	// possibly SECONDARY
-	allocInfo.commandPool = context.main_command_pool();
-	allocInfo.commandBufferCount = MAX_FRAMES_IN_FLIGHT;
-	if (vkAllocateCommandBuffers(_context.logical_device(), &allocInfo, command_buffers.data()) !=
-		VK_SUCCESS) {
-		throw std::runtime_error("Failed to allocate command buffers !");
-	}
+	_command_pool.create<MAX_FRAMES_IN_FLIGHT>(command_buffers);
 }
 
 MeshRenderer::~MeshRenderer() {
+	_command_pool.free<MAX_FRAMES_IN_FLIGHT>(command_buffers);
 	for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
 		vkDestroySemaphore(_context.logical_device(), sync.semaphores_image_available[i], nullptr);
 		vkDestroySemaphore(_context.logical_device(), sync.semaphores_render_finished[i], nullptr);
@@ -41,7 +38,7 @@ MeshRenderer::~MeshRenderer() {
 	}
 }
 
-void MeshRenderer::create_synchronization_objects(VkDevice device) {
+void MeshRenderer::create_synchronization_objects() {
 	VkSemaphoreCreateInfo semaphoreInfo{};
 	semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 	VkFenceCreateInfo fenceInfo{};
@@ -49,35 +46,20 @@ void MeshRenderer::create_synchronization_objects(VkDevice device) {
 	fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
 	for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr,
+		if (vkCreateSemaphore(_context.logical_device(), &semaphoreInfo, nullptr,
 							  &sync.semaphores_image_available[i]) != VK_SUCCESS) {
 			throw std::runtime_error("Failed to create image available semaphore for a frame !");
 		}
 
-		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr,
+		if (vkCreateSemaphore(_context.logical_device(), &semaphoreInfo, nullptr,
 							  &sync.semaphores_render_finished[i]) != VK_SUCCESS) {
 			throw std::runtime_error("Failed to create render finished semaphore for a frame !");
 		}
-		if (vkCreateFence(device, &fenceInfo, nullptr, &sync.fences_in_flight[i]) != VK_SUCCESS) {
+		if (vkCreateFence(_context.logical_device(), &fenceInfo, nullptr,
+						  &sync.fences_in_flight[i]) != VK_SUCCESS) {
 			throw std::runtime_error("Failed to create in flight fence for a frame !");
 		}
 	}
-}
-
-void MeshRenderer::record_command_buffer(VkCommandBuffer command_buffer, MeshBuffer* m,
-										 VkPipeline pipeline) {
-	vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-
-	VkBuffer vertexBuffers[] = {m->vbo()};
-	VkDeviceSize offsets[] = {0};
-	vkCmdBindVertexBuffers(command_buffer, 0, 1, vertexBuffers, offsets);
-	vkCmdBindIndexBuffer(command_buffer, m->ibo(), 0, VK_INDEX_TYPE_UINT16);
-
-	// on peut faire facilement de l'instancing en modifiant la commande ci-dessous :
-	vkCmdDrawIndexed(command_buffer, static_cast<uint32_t>(m->indices_size()), 1, 0, 0, 0);
-	// vkCmdDraw(command_buffer, static_cast<uint32_t>(m->vertices_size()), 1, 0, 0); //
-	// vertices.size() vertices to draw, 1 instance to render, offset of first vertex, offset of
-	// first instance
 }
 
 VkResult MeshRenderer::submit(VkCommandBuffer* cb, VkSemaphore sem) {
@@ -119,14 +101,7 @@ void MeshRenderer::run(ecs::World& world) {
 
 	vkResetCommandBuffer(command_buffer, 0);
 
-	VkCommandBufferBeginInfo beginInfo{};
-	beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-	beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;	// Optional
-	beginInfo.pInheritanceInfo = nullptr;							// Optional
-
-	if (vkBeginCommandBuffer(command_buffer, &beginInfo) != VK_SUCCESS) {
-		throw std::runtime_error("failed to begin recording command buffer !");
-	}
+	_command_pool.begin(command_buffer);
 
 	VkRenderPassBeginInfo renderPassInfo{};
 	renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -157,9 +132,8 @@ void MeshRenderer::run(ecs::World& world) {
 	scissor.extent = swapchain.get_extent();
 	vkCmdSetScissor(command_buffer, 0, 1, &scissor);
 
-	query().foreach<Transform, Renderer>(world, [&](Transform* t, Renderer* r) {
-		record_command_buffer(command_buffer, r->meshbuffer, r->pipeline->pipeline());
-	});
+	_camera.set_aspect_ratio(_window.aspect_ratio());
+	render_world_record(world, command_buffer);
 
 	vkCmdEndRenderPass(command_buffer);
 	if (vkEndCommandBuffer(command_buffer) != VK_SUCCESS) {
@@ -176,4 +150,53 @@ void MeshRenderer::run(ecs::World& world) {
 	_window.present_image(&sync.semaphores_render_finished[current_frame], &imageIndex);
 
 	current_frame = (current_frame + 1) % MAX_FRAMES_IN_FLIGHT;
+}
+
+void MeshRenderer::render_world_record(ecs::World& world, VkCommandBuffer command_buffer) {
+	// TODO: camera should be set only once for each pipeline
+	// each camera can run a render view so this should run for each camera
+	// If it's sure we have only one camera, view should be set once per pipeline
+	//
+	// TODO:
+	// for optimization purposes, it's very important to group entities by pipeline,
+	// because pipeline switch has high cost.
+	// Grouping by Mesh is nice too.
+	// More generally, one wants to group entities by their renderer component
+	std::unordered_set<GraphicsPipeline*>
+		encountered_pipelines;	// would be useless if entities were guaranteed to be grouped
+	query().foreach<Transform, Renderer>(world, [&](Transform* t, Renderer* r) {
+		vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipeline->pipeline());
+		uint32_t size = 64;
+		if (!encountered_pipelines.contains(r->pipeline)) {
+			uint32_t offset = 64;
+			vkCmdPushConstants(command_buffer, r->pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT,
+							   offset, size, _camera.view());
+			encountered_pipelines.insert(r->pipeline);
+		}
+
+		math::Matrix<4> model =
+			math::rotation(t->orientation) * math::translation(t->position) * math::scale(t->scale);
+
+		uint32_t offset = 0;
+		vkCmdPushConstants(command_buffer, r->pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT,
+						   offset, size, model);
+		record_command_buffer(command_buffer, *(r->meshbuffer), *(r->pipeline));
+	});
+}
+
+void MeshRenderer::record_command_buffer(VkCommandBuffer command_buffer, MeshBuffer& m,
+										 GraphicsPipeline& pipeline) {
+	VkBuffer vertexBuffers[] = {m.vbo()};
+	VkDeviceSize offsets[] = {0};
+	vkCmdBindVertexBuffers(command_buffer, 0, 1, vertexBuffers, offsets);
+	vkCmdBindIndexBuffer(command_buffer, m.ibo(), 0, VK_INDEX_TYPE_UINT16);
+
+	vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.layout(), 0,
+							1, &pipeline.descriptors_set(current_frame), 0, nullptr);
+
+	// on peut faire facilement de l'instancing en modifiant la commande ci-dessous :
+	vkCmdDrawIndexed(command_buffer, static_cast<uint32_t>(m.indices_size()), 1, 0, 0, 0);
+	// vkCmdDraw(command_buffer, static_cast<uint32_t>(m->vertices_size()), 1, 0, 0); //
+	// vertices.size() vertices to draw, 1 instance to render, offset of first vertex, offset of
+	// first instance
 }

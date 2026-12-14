@@ -1,7 +1,7 @@
 #include "mephisto/gpu/vulkan/context.hpp"
 
 // TODO: find a way to fix this dependency
-#include "mephisto/builtins/window/vulkanwindow.hpp"
+#include "mephisto/builtins/components/vulkanwindow.hpp"
 
 using namespace mephisto;
 
@@ -47,38 +47,25 @@ Context::Context() {
 						VulkanWindow::Flags::Unmapped | VulkanWindow::Flags::NoInput |
 							VulkanWindow::Flags::NoCaption,
 						*this);
-	setup_debug_messenger();
-	pick_physical_device(
-		window.surface());	// indépendant de fenêtre (seulement de système de fenêtrage)
+
+	VkSurfaceKHR surface = window.surface();
+	pick_physical_device(surface);
+
+	_qfi = find_queue_families(_physical_device, surface);
+	_swapchain_support =
+		SwapChainSupportDetails::query_swap_chain_support_details(_physical_device, surface);
+	_surface_format =
+		SwapChainSupportDetails::choose_swap_surface_format(_swapchain_support.formats);
 	create_logical_device();
 	create_render_pass();
-
-	// window independant
-	create_command_pools();
 }
 Context::~Context() {
-	vkDestroyCommandPool(_logical_device, _command_pool.main, nullptr);
-	vkDestroyCommandPool(_logical_device, _command_pool.transient, nullptr);
-
 	vkDestroyRenderPass(_logical_device, _render_pass, nullptr);
 	vkDestroyDevice(_logical_device, nullptr);
 	vkDestroyInstance(_instance, nullptr);
 }
 
-void Context::create_command_pool(VkCommandPool* cp, VkCommandPoolCreateFlags flags) {
-	VkCommandPoolCreateInfo poolInfo{};
-	poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-	poolInfo.flags = flags;
-	poolInfo.queueFamilyIndex = qfi().graphicsFamily.value();
-	if (vkCreateCommandPool(logical_device(), &poolInfo, nullptr, cp) != VK_SUCCESS) {
-		throw std::runtime_error("Failed to create Command Pool !");
-	}
-}
-void Context::create_command_pools() {
-	create_command_pool(&_command_pool.main, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT);
-	create_command_pool(&_command_pool.transient, VK_COMMAND_POOL_CREATE_TRANSIENT_BIT);
-}
-void Context::create_instance() {
+VkInstance Context::create_instance() {
 	if (enable_validation_layers && !check_validation_layer_support()) {
 		throw std::runtime_error("Validation layers requested but not available.");
 	}
@@ -130,11 +117,10 @@ void Context::create_instance() {
 			"you have a Vulkan installable client driver (ICD) before "
 			"continuing.");
 	}
+	return _instance;
 }
 
-void Context::setup_debug_messenger() {}
-
-void Context::pick_physical_device(VkSurfaceKHR surface) {
+VkPhysicalDevice Context::pick_physical_device(VkSurfaceKHR surface) {
 	_physical_device = VK_NULL_HANDLE;
 	uint32_t device_count = 0;
 	vkEnumeratePhysicalDevices(_instance, &device_count,
@@ -162,12 +148,8 @@ void Context::pick_physical_device(VkSurfaceKHR surface) {
 	vkGetPhysicalDeviceProperties(_physical_device, &deviceProperties);
 	VkPhysicalDeviceFeatures deviceFeatures;
 	vkGetPhysicalDeviceFeatures(_physical_device, &deviceFeatures);
-	std::cout << "Find GPU : " << deviceProperties.deviceName << std::endl;
-	_qfi = find_queue_families(_physical_device, surface);
-	_swapchain_support =
-		SwapChainSupportDetails::query_swap_chain_support_details(_physical_device, surface);
-	_surface_format =
-		SwapChainSupportDetails::choose_swap_surface_format(_swapchain_support.formats);
+	std::cout << "Found GPU : " << deviceProperties.deviceName << std::endl;
+	return _physical_device;
 }
 
 int Context::rate_device_suitability(VkPhysicalDevice device, VkSurfaceKHR surface) {
@@ -196,10 +178,11 @@ int Context::rate_device_suitability(VkPhysicalDevice device, VkSurfaceKHR surfa
 
 	VkPhysicalDeviceProperties deviceProperties;
 	vkGetPhysicalDeviceProperties(device, &deviceProperties);
+
 	VkPhysicalDeviceFeatures deviceFeatures;
 	vkGetPhysicalDeviceFeatures(device, &deviceFeatures);
 
-	if (!deviceFeatures.geometryShader) {
+	if (!deviceFeatures.geometryShader || !deviceFeatures.samplerAnisotropy) {
 		return 0;
 	}
 
@@ -208,7 +191,7 @@ int Context::rate_device_suitability(VkPhysicalDevice device, VkSurfaceKHR surfa
 	return score;
 }
 
-void Context::create_logical_device() {
+VkDevice Context::create_logical_device() {
 	std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
 	std::set<uint32_t> uniqueQueueFamilies = {_qfi.graphicsFamily.value(),
 											  _qfi.presentFamily.value()};
@@ -224,6 +207,11 @@ void Context::create_logical_device() {
 	}
 
 	VkPhysicalDeviceFeatures device_features{};
+	device_features.samplerAnisotropy = VK_TRUE;
+
+	VkPhysicalDeviceRobustness2FeaturesEXT robustness2{};
+	robustness2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT;
+	robustness2.nullDescriptor = VK_TRUE;
 
 	VkDeviceCreateInfo create_info{};
 	create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -233,6 +221,7 @@ void Context::create_logical_device() {
 	create_info.enabledExtensionCount = static_cast<uint32_t>(device_extensions.size());
 	create_info.ppEnabledExtensionNames = device_extensions.data();
 	create_info.enabledLayerCount = 0;
+	create_info.pNext = &robustness2;
 
 	if (vkCreateDevice(_physical_device, &create_info, nullptr, &_logical_device) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to create logical device");
@@ -242,6 +231,8 @@ void Context::create_logical_device() {
 	vkGetDeviceQueue(_logical_device, _qfi.presentFamily.value(), 0, &_present_queue);
 	std::cout << "Graphic bit on queue family " << _qfi.graphicsFamily.value() << std::endl;
 	std::cout << "Present queue on queue family " << _qfi.presentFamily.value() << std::endl;
+
+	return _logical_device;
 }
 
 bool Context::check_device_extensions(VkPhysicalDevice device) {
@@ -261,7 +252,7 @@ bool Context::check_device_extensions(VkPhysicalDevice device) {
 	return required_extensions.empty();
 }
 
-void Context::create_render_pass() {
+VkRenderPass Context::create_render_pass() {
 	VkAttachmentDescription colorAttachment{};
 	colorAttachment.format =
 		_surface_format.format;	 // -> même format pour toutes les fenêtres puisque même OS
@@ -303,4 +294,5 @@ void Context::create_render_pass() {
 		VK_SUCCESS) {
 		throw std::runtime_error("Failed to create render pass !");
 	}
+	return _render_pass;
 }

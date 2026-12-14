@@ -15,7 +15,7 @@ std::vector<Vertex> Mesh::get_vertices() { return _vertices; }
 
 std::vector<uint16_t> Mesh::get_indices() { return _indices; }
 
-MeshBuffer::MeshBuffer(Context& context, VkCommandPool cp, Mesh& mesh)
+MeshBuffer::MeshBuffer(Context& context, CommandPool& cp, Mesh& mesh)
 	: _context(context),
 	  _vertices_size(mesh.get_vertices().size()),
 	  _indices_size(mesh.get_indices().size()),

@@ -1,5 +1,6 @@
 #include "mephisto/gpu/vulkan/graphicspipeline.hpp"
 
+#include <chrono>
 using namespace mephisto;
 
 using namespace vulkan;
@@ -17,11 +18,133 @@ std::vector<char> read_file(const std::string& filename) {
 	file.close();
 	return buffer;
 }
-GraphicsPipeline::GraphicsPipeline(Context& context, const std::string& vert_filename,
-								   const std::string& frag_filename)
-	: _context(context) {
-	std::vector<char> vert_shader_code = read_file(vert_filename);
-	std::vector<char> frag_shader_code = read_file(frag_filename);
+void GraphicsPipeline::create_descriptor_set_layout() {
+	VkDescriptorSetLayoutBinding samplerLayoutBinding{};
+	samplerLayoutBinding.binding = 1;
+	samplerLayoutBinding.descriptorCount = 1;
+	samplerLayoutBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+	samplerLayoutBinding.pImmutableSamplers = nullptr;
+	samplerLayoutBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+
+	VkDescriptorSetLayoutBinding uboLayoutBinding{};
+	uboLayoutBinding.binding = 0;
+	uboLayoutBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+	uboLayoutBinding.descriptorCount = 1;
+	uboLayoutBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+	uboLayoutBinding.pImmutableSamplers = nullptr;
+
+	std::array<VkDescriptorSetLayoutBinding, 2> bindings = {uboLayoutBinding, samplerLayoutBinding};
+
+	VkDescriptorSetLayoutCreateInfo layoutInfo{};
+	layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+
+	layoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
+	layoutInfo.pBindings = bindings.data();
+	if (vkCreateDescriptorSetLayout(_context.logical_device(), &layoutInfo, nullptr,
+									&_descriptor_set_layout) != VK_SUCCESS) {
+		throw std::runtime_error("failed to create descriptor set layout!");
+	}
+}
+
+void GraphicsPipeline::create_descriptor_pool() {
+	std::array<VkDescriptorPoolSize, 2> pools_sizes{};
+	pools_sizes[0].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+	pools_sizes[0].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+	pools_sizes[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+	pools_sizes[1].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+
+	VkDescriptorPoolCreateInfo poolInfo{};
+	poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+	poolInfo.poolSizeCount = static_cast<uint32_t>(pools_sizes.size());
+	poolInfo.pPoolSizes = pools_sizes.data();
+	poolInfo.maxSets = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+
+	if (vkCreateDescriptorPool(_context.logical_device(), &poolInfo, nullptr, &_descriptor_pool) !=
+		VK_SUCCESS) {
+		throw std::runtime_error("Failed to create Descriptor Pool.");
+	}
+}
+
+void GraphicsPipeline::create_descriptor_sets() {
+	std::vector<VkDescriptorSetLayout> layouts(MAX_FRAMES_IN_FLIGHT, _descriptor_set_layout);
+
+	VkDescriptorSetAllocateInfo allocInfo{};
+	allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+	allocInfo.descriptorPool = _descriptor_pool;
+	allocInfo.descriptorSetCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+	allocInfo.pSetLayouts = layouts.data();
+
+	if (vkAllocateDescriptorSets(_context.logical_device(), &allocInfo, _descriptors_set.data()) !=
+		VK_SUCCESS) {
+		throw std::runtime_error("Failed to create descriptors set.");
+	}
+
+	update_descriptor_sets();
+}
+
+void GraphicsPipeline::update_descriptor_sets() {
+	for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		VkDescriptorBufferInfo bufferInfo{};
+		bufferInfo.buffer = _uniform_buffers.data()[i].buffer();
+		bufferInfo.offset = 0;
+		bufferInfo.range = VK_WHOLE_SIZE;  // or sizeof(UniformBufferObject)
+
+		VkDescriptorImageInfo imageInfo{};
+		imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+		imageInfo.imageView = _texture_view;
+		imageInfo.sampler = _texture_sampler;
+
+		std::array<VkWriteDescriptorSet, 2> descriptor_writes{};
+		descriptor_writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+		descriptor_writes[0].dstSet = _descriptors_set[i];
+		descriptor_writes[0].dstBinding = 0;
+		descriptor_writes[0].dstArrayElement = 0;
+		descriptor_writes[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		descriptor_writes[0].descriptorCount = 1;
+
+		descriptor_writes[0].pBufferInfo = &bufferInfo;
+		descriptor_writes[0].pImageInfo = nullptr;		  // Optional
+		descriptor_writes[0].pTexelBufferView = nullptr;  // Optional
+
+		descriptor_writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+		descriptor_writes[1].dstSet = _descriptors_set[i];
+		descriptor_writes[1].dstBinding = 1;
+		descriptor_writes[1].dstArrayElement = 0;
+		descriptor_writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+		descriptor_writes[1].descriptorCount = 1;
+
+		descriptor_writes[1].pBufferInfo = nullptr;
+		descriptor_writes[1].pImageInfo = &imageInfo;
+		descriptor_writes[1].pTexelBufferView = nullptr;
+
+		uint32_t descriptor_writes_size = static_cast<uint32_t>(descriptor_writes.size());
+
+		vkUpdateDescriptorSets(_context.logical_device(), descriptor_writes_size,
+							   descriptor_writes.data(), 0, nullptr);
+	}
+}
+
+void GraphicsPipeline::create_pipeline_layout() {
+	VkPushConstantRange range_vertex = {};
+	range_vertex.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+	range_vertex.offset = 0;
+	range_vertex.size = 128;  // 2 * %m4float (mat4)
+
+	VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
+	pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+	pipelineLayoutInfo.setLayoutCount = 1;					   // Optional
+	pipelineLayoutInfo.pSetLayouts = &_descriptor_set_layout;  // Optional
+	pipelineLayoutInfo.pushConstantRangeCount = 1;			   // Optional
+	pipelineLayoutInfo.pPushConstantRanges = &range_vertex;	   // Optional
+
+	if (vkCreatePipelineLayout(_context.logical_device(), &pipelineLayoutInfo, nullptr,
+							   &_pipeline_layout) != VK_SUCCESS) {
+		throw std::runtime_error("Failed to create pipeline layout!");
+	}
+}
+
+void GraphicsPipeline::create_pipeline(std::vector<char> vert_shader_code,
+									   std::vector<char> frag_shader_code) {
 	VkShaderModule vert_shader_module = create_shader_module(vert_shader_code);
 	VkShaderModule frag_shader_module = create_shader_module(frag_shader_code);
 
@@ -117,19 +240,6 @@ GraphicsPipeline::GraphicsPipeline(Context& context, const std::string& vert_fil
 	colorBlending.blendConstants[1] = 0.0f;	 // Optional
 	colorBlending.blendConstants[2] = 0.0f;	 // Optional
 	colorBlending.blendConstants[3] = 0.0f;	 // Optional
-
-	VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
-	pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-	pipelineLayoutInfo.setLayoutCount = 0;			   // Optional
-	pipelineLayoutInfo.pSetLayouts = nullptr;		   // Optional
-	pipelineLayoutInfo.pushConstantRangeCount = 0;	   // Optional
-	pipelineLayoutInfo.pPushConstantRanges = nullptr;  // Optional
-
-	if (vkCreatePipelineLayout(_context.logical_device(), &pipelineLayoutInfo, nullptr,
-							   &_pipeline_layout) != VK_SUCCESS) {
-		throw std::runtime_error("Failed to create pipeline layout!");
-	}
-
 	VkGraphicsPipelineCreateInfo pipelineInfo{};
 	pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
 	pipelineInfo.stageCount = 2;
@@ -157,7 +267,40 @@ GraphicsPipeline::GraphicsPipeline(Context& context, const std::string& vert_fil
 	vkDestroyShaderModule(_context.logical_device(), vert_shader_module, nullptr);
 }
 
+void GraphicsPipeline::update_uniform_buffer(struct UniformBufferObject ubo) {
+	for (unsigned frame = 0; frame < MAX_FRAMES_IN_FLIGHT; frame++) {
+		memcpy(_uniform_buffers_mapped[frame], &ubo, sizeof(ubo));
+	}
+}
+
+GraphicsPipeline::GraphicsPipeline(Context& context, const std::string& vert_filename,
+								   const std::string& frag_filename)
+	: _context(context),
+	  _uniform_buffers(create_uniform_buffers(std::make_index_sequence<MAX_FRAMES_IN_FLIGHT>{})) {
+	create_descriptor_set_layout();
+	create_pipeline_layout();
+
+	std::vector<char> vert_shader_code = read_file(vert_filename);
+	std::vector<char> frag_shader_code = read_file(frag_filename);
+	create_pipeline(vert_shader_code, frag_shader_code);
+
+	for (unsigned i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		_uniform_buffers[i].maps_to(&_uniform_buffers_mapped[i]);
+	}
+	create_descriptor_pool();
+	create_descriptor_sets();
+
+	_texture_view = VK_NULL_HANDLE;
+	create_image_sampler();
+}
+
 GraphicsPipeline::~GraphicsPipeline() {
+	vkDestroySampler(_context.logical_device(), _texture_sampler, nullptr);
+	vkDestroyImageView(_context.logical_device(), _texture_view, nullptr);
+
+	vkDestroyDescriptorPool(_context.logical_device(), _descriptor_pool, nullptr);
+	vkDestroyDescriptorSetLayout(_context.logical_device(), _descriptor_set_layout, nullptr);
+
 	vkDestroyPipeline(_context.logical_device(), _graphics_pipeline, nullptr);
 	vkDestroyPipelineLayout(_context.logical_device(), _pipeline_layout, nullptr);
 }
@@ -173,4 +316,64 @@ VkShaderModule GraphicsPipeline::create_shader_module(const std::vector<char>& c
 		throw std::runtime_error("Failed to create shader module !");
 	}
 	return shader_module;
+}
+
+void GraphicsPipeline::update_texture(Texture& texture) {
+	if (_texture_view != VK_NULL_HANDLE) {
+		vkDestroyImageView(_context.logical_device(), _texture_view, nullptr);
+	}
+
+	create_image_view(texture.image(), texture.format());
+
+	update_descriptor_sets();
+}
+
+void GraphicsPipeline::create_image_view(VkImage image, VkFormat format) {
+	VkImageViewCreateInfo viewInfo{};
+	viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+	viewInfo.image = image;
+	viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+	viewInfo.format = format;
+	viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+	viewInfo.subresourceRange.baseMipLevel = 0;
+	viewInfo.subresourceRange.levelCount = 1;
+	viewInfo.subresourceRange.baseArrayLayer = 0;
+	viewInfo.subresourceRange.layerCount = 1;
+
+	if (vkCreateImageView(_context.logical_device(), &viewInfo, nullptr, &_texture_view) !=
+		VK_SUCCESS) {
+		throw std::runtime_error("failed to create texture image view!");
+	}
+}
+
+void GraphicsPipeline::create_image_sampler() {
+	VkSamplerCreateInfo samplerInfo{};
+	samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+	samplerInfo.magFilter = VK_FILTER_LINEAR;
+	samplerInfo.minFilter = VK_FILTER_LINEAR;
+
+	samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+	samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+	samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+
+	VkPhysicalDeviceProperties properties{};
+	vkGetPhysicalDeviceProperties(_context.physical_device(), &properties);
+	samplerInfo.anisotropyEnable = VK_TRUE;
+	samplerInfo.maxAnisotropy = properties.limits.maxSamplerAnisotropy;
+
+	samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+	samplerInfo.unnormalizedCoordinates = VK_FALSE;
+
+	samplerInfo.compareEnable = VK_FALSE;
+	samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+
+	samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+	samplerInfo.mipLodBias = 0.0f;
+	samplerInfo.minLod = 0.0f;
+	samplerInfo.maxLod = 0.0f;
+
+	if (vkCreateSampler(_context.logical_device(), &samplerInfo, nullptr, &_texture_sampler) !=
+		VK_SUCCESS) {
+		throw std::runtime_error("failed to create texture sampler!");
+	}
 }

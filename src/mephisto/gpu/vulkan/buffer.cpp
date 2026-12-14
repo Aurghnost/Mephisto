@@ -3,8 +3,8 @@
 using namespace mephisto;
 using namespace vulkan;
 
-uint32_t find_memory_type(VkPhysicalDevice physical_device, uint32_t typeFilter,
-						  VkMemoryPropertyFlags properties) {
+uint32_t Buffer::find_memory_type(VkPhysicalDevice physical_device, uint32_t typeFilter,
+								  VkMemoryPropertyFlags properties) {
 	VkPhysicalDeviceMemoryProperties memProperties;
 	vkGetPhysicalDeviceMemoryProperties(physical_device, &memProperties);
 
@@ -17,9 +17,9 @@ uint32_t find_memory_type(VkPhysicalDevice physical_device, uint32_t typeFilter,
 	throw std::runtime_error("Failed to find suitable memory type !");
 }
 
-Buffer::Buffer(Context& context, VkCommandPool cp, VkDeviceSize size, VkBufferUsageFlags usage,
+Buffer::Buffer(Context& context, VkDeviceSize size, VkBufferUsageFlags usage,
 			   VkMemoryPropertyFlags properties)
-	: _context(context), _cp(cp), _size(size) {
+	: _context(context), _size(size) {
 	VkBufferCreateInfo buffer_info{};
 	buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 	buffer_info.size = size;
@@ -49,40 +49,26 @@ Buffer::Buffer(Context& context, VkCommandPool cp, VkDeviceSize size, VkBufferUs
 					   0);	// 0 : offset within region of memory
 }
 
-void Buffer::copy(const Buffer& b) {
-	VkCommandBufferAllocateInfo allocInfo{};
-	allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-	allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-	allocInfo.commandPool = b._cp;
-	allocInfo.commandBufferCount = 1;
-	VkCommandBuffer commandBuffer;
-	vkAllocateCommandBuffers(_context.logical_device(), &allocInfo, &commandBuffer);
-
-	VkCommandBufferBeginInfo beginInfo{};
-	beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-	beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-
-	vkBeginCommandBuffer(commandBuffer, &beginInfo);
+void Buffer::copy(const Buffer& b, CommandPool& cp) {
+	VkCommandBuffer command_buffer = cp.create();
+	cp.begin(command_buffer);
 
 	VkBufferCopy copyRegion{};
 	copyRegion.srcOffset = 0;  // Optional
 	copyRegion.dstOffset = 0;  // Optional
 	copyRegion.size = b._size;
-	vkCmdCopyBuffer(commandBuffer, b._buffer, _buffer, 1, &copyRegion);
+	vkCmdCopyBuffer(command_buffer, b._buffer, _buffer, 1, &copyRegion);
 
-	vkEndCommandBuffer(commandBuffer);
-
-	VkSubmitInfo submitInfo{};
-	submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-	submitInfo.commandBufferCount = 1;
-	submitInfo.pCommandBuffers = &commandBuffer;
-
-	vkQueueSubmit(_context.graphics_queue(), 1, &submitInfo, VK_NULL_HANDLE);
-	vkQueueWaitIdle(_context.graphics_queue());	 // TODO : optimiser avec une fence, pour permettre
-												 // d'effectuer plusieurs transferts à la fois
-
-	vkFreeCommandBuffers(_context.logical_device(), _cp, 1, &commandBuffer);
+	cp.submit(command_buffer);
+	cp.free(command_buffer);
 }
+
+Buffer& Buffer::maps_to(void** data_ptr) {
+	vkMapMemory(_context.logical_device(), _buffer_memory, 0, _size, 0, data_ptr);
+	return *this;
+}
+
+void Buffer::unmap() { vkUnmapMemory(_context.logical_device(), _buffer_memory); }
 
 void Buffer::fill(void* data) {
 	void* tmp;
