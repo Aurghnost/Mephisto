@@ -2,25 +2,30 @@
 #########################
 # Project configuration #
 #########################
+#Sources directories
 SRC_DIR=src
 INC_DIR=include
 MODS_DIR=modules
 TEST_DIR=test
 LD_DIR=ldscripts
 TEMPLATE_DIR=templates
-DOCS_DIR=doc
 DEMOS_DIR=demos
+SHADERS_DIR=shaders
+
+DOCS_DIR=doc
 LIB_DIR=lib
+
+# Out directories
 ELF_NAME=app
 LIB_NAME=libmephisto
 
 ADDITIONNAL_FILES = Makefile LICENSE README.md TODO.md .clang-format
 
-# C/C++ Compilers
-CPREPROC = gcc -E
-CC = gcc
-CPPC = g++
-LINKER = ld
+CPREPROC = gcc -E # C preprocessor
+CC = gcc # C compiler
+CPPC = g++ # C++ compiler
+SHC = glslc # Shader compiler
+LINKER = ld # Linker
 
 # Build directory
 BUILD_ROOT = build
@@ -33,7 +38,8 @@ LINKER_SCRIPT_TEMPLATE=link.template.ld
 EXT_TO_COMPILE = c cpp 
 EXT_MODULES = cppm
 EXT_INCLUDES = h hpp tpp
-EXT_OTHERS = json frag vert geom tesc tese comp glsl
+EXT_SHADERS = vert frag geom tesc 
+EXT_OTHERS = json # tese comp glsl
 
 # project specific libraries
 LDLIBS = xcb xcb-sync xcb-xkb  vulkan
@@ -70,6 +76,8 @@ DEMOS_BUILD = $(BUILD_ROOT)/$(DEMOS_DIR)
 DEMOS_OBJ_DIR = $(DEMOS_BUILD)/obj
 DEMOS_BIN_DIR = $(DEMOS_BUILD)/bin
 
+SHADERS_OBJ_DIR = $(BUILD_ROOT)/$(SHADERS_DIR)
+
 LINKER_SCRIPT = $(BUILD_ROOT)/link.ld
 
 PRECOMPILED_MACROS = -D__PROJECT_DIRECTORY__=\"$(shell pwd)\"
@@ -102,15 +110,22 @@ INC := $(INC:./%=%)
 SRC = $(foreach e,$(EXT_TO_COMPILE),$(shell find ./$(SRC_DIR)/ -name "*.$(e)"))
 SRC := $(SRC:./%=%)
 
+OBJ = $(SRC) 
+OBJ := $(OBJ:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
+OBJ := $(OBJ:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
+
 MODS = $(foreach e,$(EXT_MODULES),$(shell find ./$(MODS_DIR)/ -name "*.$(e)"))
 MODS := $(MODS:./%=%)
 
 MODS_OBJ = $(MODS)
 MODS_OBJ := $(MODS_OBJ:$(MODS_DIR)/%.cppm=$(OBJ_DIR)/%.interface.o)
 
-OBJ = $(SRC) 
-OBJ := $(OBJ:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
-OBJ := $(OBJ:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
+SHADERS_SRC = $(foreach e,$(EXT_SHADERS),$(shell find ./$(SHADERS_DIR)/ -name "*.$(e)"))
+SHADERS_SRC := $(SHADERS_SRC:./%=%)
+
+SHADERS_OBJ = $(SHADERS_SRC)
+SHADERS_OBJ := $(foreach e,$(EXT_SHADERS), $(SHADERS_OBJ:$(SHADERS_DIR)/%.$(e)=$(SHADERS_OBJ_DIR)/%.$(e).spv))
+
 
 LIB = $(wildcard $(LIB_DIR)/*.a)
 
@@ -142,7 +157,10 @@ DEMO_OBJ := $(DEMO_OBJ:$(DEMOS_DIR)/$(DEMO)/%.c=$(DEMOS_OBJ_DIR)/$(DEMO)/%.o)
 endif
 
 .phony: all
-all: $(ELF)
+all: $(ELF) $(TESTS) $(SHADERS_OBJ) | $(TESTS_BUILD)
+
+.phony: shaders
+shaders: $(SHADERS_OBJ)
 
 .phony: test
 test: $(LINKER_SCRIPT) $(TESTS) | $(TESTS_BUILD)
@@ -152,7 +170,7 @@ test: $(LINKER_SCRIPT) $(TESTS) | $(TESTS_BUILD)
 
 ifdef DEMO
 .phony: demo
-demo: $(LINKER_SCRIPT) $(DEMO_BIN) | $(DEMOS_BUILD)
+demo: $(LINKER_SCRIPT) $(DEMO_BIN) $(SHADERS_OBJ) | $(DEMOS_BUILD)
 	@echo "Compiled demo \"$(DEMO)\" ($(BUILD_MOD))"
 	@echo "Running the demo:"
 	$(DEMO_BIN)
@@ -169,6 +187,12 @@ run: $(ELF)
 $(DEMO_BIN): $(DEMO_SRC) $(MODS_OBJ) $(OBJ) $(DEMO_OBJ) | $(DEMOS_BIN_DIR)
 	@mkdir -p $(dir $@)
 	$(CPPC) $(LINKER_SCRIPT) -o $@ $(DEMO_OBJ) $(OBJ)  $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) $(LDFLAGS)
+
+$(SHADERS_OBJ_DIR)/%.frag.spv: $(SHADERS_DIR)/%.frag | $(SHADERS_OBJ_DIR)
+	$(SHC) $< -o $@
+
+$(SHADERS_OBJ_DIR)/%.vert.spv: $(SHADERS_DIR)/%.vert | $(SHADERS_OBJ_DIR)
+	$(SHC) $< -o $@
 
 $(DEMOS_OBJ_DIR)/$(DEMO)/%.o: $(DEMOS_DIR)/$(DEMO)/%.c | $(DEMOS_OBJ_DIR)
 	@mkdir -p $(dir $@)
@@ -224,7 +248,7 @@ $(DEMOS_OBJ_DIR):
 $(TESTS_BUILD):
 	mkdir -p $@
 
-$(TESTS_EXECUTION_DIR):
+$(SHADERS_OBJ_DIR):
 	mkdir -p $@
 
 $(LINKER_SCRIPT): $(LD_DIR)/$(LINKER_SCRIPT_TEMPLATE) | $(BUILD_ROOT)

@@ -55,7 +55,7 @@ int main(int argc, char *argv[]) {
 	vulkan::Context context;
 	vulkan::CommandPool transient_command_pool(context, VK_COMMAND_POOL_CREATE_TRANSIENT_BIT);
 	vulkan::Texture texture(context, transient_command_pool, Image("data/textures/diffuse.bmp"));
-	vulkan::GraphicsPipeline pipeline(context, "data/shaders/vert.spv", "data/shaders/frag.spv");
+	vulkan::GraphicsPipeline pipeline(context, "build/shaders/test.vert.spv", "build/shaders/test.frag.spv");
 	pipeline.update_texture(texture);
 
 	// A Mesh is a global resource, allowing it to be associated to multiple entities
