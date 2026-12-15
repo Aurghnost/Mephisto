@@ -71,12 +71,16 @@ int main(int argc, char *argv[]) {
 	// Window is treated as an ECS entity to get handled by an ECS system
 	// default parameters are : Not resizable and not centered
 	ecs::Entity graphical_win = world.entity()
-		.add<VulkanWindow>(640, 480, "Vulkan Window Demo", VulkanWindow::Flags::Resizable | VulkanWindow::Flags::Centered, context);
+		.add<VulkanWindow>(640, 480, "Vulkan Window Demo", VulkanWindow::Flags::Resizable | VulkanWindow::Flags::Centered, context, transient_command_pool);
 
 	// Initializing a vulkan-based mesh renderer system
 	VulkanWindow& window = graphical_win.get<VulkanWindow>();
 
-	vulkan::GraphicsPipeline pipeline(context, window.swapchain().surface_format(), "build/shaders/test.vert.spv", "build/shaders/test.frag.spv");
+	vulkan::GraphicsPipeline pipeline(context, 
+			window.swapchain().surface_format(), // window surface format
+			window.swapchain().depth_buffer().format(), // depth buffer format
+			VK_FORMAT_UNDEFINED, // stencil buffer format
+			"build/shaders/test.vert.spv", "build/shaders/test.frag.spv");
 
 	pipeline.update_texture(texture);
 

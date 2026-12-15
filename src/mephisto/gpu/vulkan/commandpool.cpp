@@ -8,14 +8,12 @@ CommandPool::CommandPool(Context &context, VkCommandPoolCreateFlags flags) : _co
 	poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
 	poolInfo.flags = flags;
 	poolInfo.queueFamilyIndex = _context.qfi().graphicsFamily.value();
-	if (vkCreateCommandPool(context.logical_device(), &poolInfo, nullptr, &_pool) !=
-		VK_SUCCESS) {
+	if (vkCreateCommandPool(context.logical_device(), &poolInfo, nullptr, &_pool) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to create Command Pool !");
 	}
 }
 
 CommandPool::~CommandPool() { vkDestroyCommandPool(_context.logical_device(), _pool, nullptr); }
-
 
 VkCommandBuffer CommandPool::create() {
 	VkCommandBufferAllocateInfo allocInfo{};
@@ -43,7 +41,6 @@ std::vector<VkCommandBuffer> CommandPool::create(uint32_t count) {
 	return command_buffers;
 }
 
-
 void CommandPool::begin(VkCommandBuffer command_buffer) {
 	VkCommandBufferBeginInfo beginInfo{};
 	beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -51,7 +48,6 @@ void CommandPool::begin(VkCommandBuffer command_buffer) {
 
 	vkBeginCommandBuffer(command_buffer, &beginInfo);
 }
-
 
 void CommandPool::submit(VkCommandBuffer command_buffer) {
 	vkEndCommandBuffer(command_buffer);

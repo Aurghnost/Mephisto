@@ -19,7 +19,8 @@ namespace vulkan {
 struct UniformBufferObject {};
 class GraphicsPipeline {
    public:
-	GraphicsPipeline(Context& context, VkFormat& format, const std::string& vert_filename,
+	GraphicsPipeline(Context& context, VkFormat color_format, VkFormat depth_format,
+					 VkFormat stencil_format, const std::string& vert_filename,
 					 const std::string& frag_filename);
 	GraphicsPipeline(const GraphicsPipeline&) = default;
 	GraphicsPipeline(GraphicsPipeline&&) = default;
@@ -47,7 +48,8 @@ class GraphicsPipeline {
 	void update_descriptor_sets();
 
 	void create_pipeline_layout();
-	void create_pipeline(std::vector<char> vert_shader_code, std::vector<char> frag_shader_code);
+	void create_pipeline(VkFormat color_format, VkFormat depth_format, VkFormat stencil_format,
+						 std::vector<char> vert_shader_code, std::vector<char> frag_shader_code);
 
 	//! Create and initialize the uniform buffer
 	template <std::size_t... I>
@@ -58,7 +60,6 @@ class GraphicsPipeline {
 				   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT))...};
 	}
 
-	void create_image_view(VkImage image, VkFormat format);
 	void create_image_sampler();
 
 	Context& _context;
@@ -67,7 +68,8 @@ class GraphicsPipeline {
 	VkDescriptorSetLayout _descriptor_set_layout;
 	VkPipelineLayout _pipeline_layout;
 	VkPipeline _graphics_pipeline;
-	VkFormat& _format;
+
+	Texture* _texture;
 
 	VkDescriptorPool _descriptor_pool;
 	std::array<VkDescriptorSet, MAX_FRAMES_IN_FLIGHT> _descriptors_set;
@@ -75,7 +77,6 @@ class GraphicsPipeline {
 	std::array<void*, MAX_FRAMES_IN_FLIGHT> _uniform_buffers_mapped;
 	std::array<Buffer, MAX_FRAMES_IN_FLIGHT> _uniform_buffers;
 
-	VkImageView _texture_view;
 	VkSampler _texture_sampler;
 };
 }  // namespace vulkan

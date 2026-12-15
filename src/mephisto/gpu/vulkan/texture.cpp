@@ -5,6 +5,14 @@
 using namespace mephisto;
 using namespace vulkan;
 
+Texture::Texture(Context& context, CommandPool& cp, uint32_t width, uint32_t height,
+				 VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage,
+				 VkMemoryPropertyFlags properties, VkImageAspectFlagBits aspect_mask)
+	: _context(context), _format(format) {
+	create_image(cp, width, height, tiling, usage, properties);
+	create_image_view(aspect_mask);
+}
+
 Texture::Texture(Context& context, CommandPool& cp, Image img) : _context(context) {
 	Buffer staging =
 		Buffer(context, img.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
@@ -18,18 +26,21 @@ Texture::Texture(Context& context, CommandPool& cp, Image img) : _context(contex
 				 VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
 				 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
-	transition_image_layout(cp, _texture,
-			VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-			0, VK_ACCESS_TRANSFER_WRITE_BIT,
-			VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+	transition_image_layout(cp, _texture, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+							VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_TRANSFER_WRITE_BIT,
+							VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
 	copy_buffer_to_image(cp, staging.buffer(), img.width(), img.height());
-	transition_image_layout(cp, _texture,
-			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 
-			VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
-			VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+	transition_image_layout(cp, _texture, VK_IMAGE_ASPECT_COLOR_BIT,
+							VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+							VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT,
+							VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+							VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+
+	create_image_view(VK_IMAGE_ASPECT_COLOR_BIT);
 }
 
 Texture::~Texture() {
+	vkDestroyImageView(_context.logical_device(), _texture_view, nullptr);
 	vkDestroyImage(_context.logical_device(), _texture, nullptr);
 	vkFreeMemory(_context.logical_device(), _texture_memory, nullptr);
 }
@@ -100,4 +111,22 @@ void Texture::create_image(CommandPool& cp, uint32_t width, uint32_t height, VkI
 	}
 
 	vkBindImageMemory(_context.logical_device(), _texture, _texture_memory, 0);
+}
+
+void Texture::create_image_view(VkImageAspectFlagBits aspect_mask) {
+	VkImageViewCreateInfo viewInfo{};
+	viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+	viewInfo.image = _texture;
+	viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+	viewInfo.format = _format;
+	viewInfo.subresourceRange.aspectMask = aspect_mask;
+	viewInfo.subresourceRange.baseMipLevel = 0;
+	viewInfo.subresourceRange.levelCount = 1;
+	viewInfo.subresourceRange.baseArrayLayer = 0;
+	viewInfo.subresourceRange.layerCount = 1;
+
+	if (vkCreateImageView(_context.logical_device(), &viewInfo, nullptr, &_texture_view) !=
+		VK_SUCCESS) {
+		throw std::runtime_error("failed to create texture image view!");
+	}
 }

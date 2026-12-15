@@ -9,7 +9,11 @@ namespace mephisto {
 namespace vulkan {
 class Texture {
    public:
+	Texture() = default;
 	Texture(Context &context, CommandPool &cp, Image img);
+	Texture(Context &context, CommandPool &cp, uint32_t width, uint32_t height, VkFormat format,
+			VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties,
+			VkImageAspectFlagBits access_mask);
 	Texture(Texture &&) = default;
 	Texture(const Texture &) = default;
 	Texture &operator=(Texture &&) = default;
@@ -18,12 +22,16 @@ class Texture {
 
 	VkImage image() { return _texture; }
 	VkFormat format() { return _format; }
+	VkImageView view() { return _texture_view; }
+
+	void create_image_view(VkImageAspectFlagBits access_mask);
 
    private:
 	Context &_context;
 	VkImage _texture;
 	VkFormat _format;
 	VkDeviceMemory _texture_memory;
+	VkImageView _texture_view;
 
 	void create_image(CommandPool &cp, uint32_t width, uint32_t height, VkImageTiling tiling,
 					  VkImageUsageFlags usage, VkMemoryPropertyFlags properties);

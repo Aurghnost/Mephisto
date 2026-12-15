@@ -20,6 +20,10 @@ struct SwapChainSupportDetails {
 	static VkPresentModeKHR choose_swap_present_mode(
 		const std::vector<VkPresentModeKHR>& availablePresentModes);
 	static VkExtent2D choose_swap_extent(const VkSurfaceCapabilitiesKHR& capabilities);
+
+	static VkFormat find_supported_format(VkPhysicalDevice device,
+										  const std::vector<VkFormat>& candidates,
+										  VkImageTiling tiling, VkFormatFeatureFlags features);
 };
 }  // namespace vulkan
 }  // namespace mephisto

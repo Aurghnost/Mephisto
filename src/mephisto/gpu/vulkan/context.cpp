@@ -57,10 +57,8 @@ Context::Context() {
 	_surface_format =
 		SwapChainSupportDetails::choose_swap_surface_format(_swapchain_support.formats);
 	create_logical_device();
-	// create_render_pass();
 }
 Context::~Context() {
-	// vkDestroyRenderPass(_logical_device, _render_pass, nullptr);
 	vkDestroyDevice(_logical_device, nullptr);
 	vkDestroyInstance(_instance, nullptr);
 }
@@ -255,49 +253,4 @@ bool Context::check_device_extensions(VkPhysicalDevice device) {
 	}
 
 	return required_extensions.empty();
-}
-
-VkRenderPass Context::create_render_pass() {
-	VkAttachmentDescription colorAttachment{};
-	colorAttachment.format =
-		_surface_format.format;	 // -> même format pour toutes les fenêtres puisque même OS
-	colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-	colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;  // efface le framebuffer avant le rendu
-	colorAttachment.storeOp =
-		VK_ATTACHMENT_STORE_OP_STORE;  // contenu affiché est stocké et pourra être lu plus tard
-	colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-	colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-	colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-	colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-
-	VkAttachmentReference colorAttachmentRef{};
-	colorAttachmentRef.attachment = 0;
-	colorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-	VkSubpassDescription subpass{};
-	subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-	subpass.colorAttachmentCount = 1;
-	subpass.pColorAttachments = &colorAttachmentRef;
-
-	VkSubpassDependency dependency{};
-	dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
-	dependency.dstSubpass = 0;
-	dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-	dependency.srcAccessMask = 0;
-	dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-	dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-
-	VkRenderPassCreateInfo render_pass_info{};
-	render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-	render_pass_info.attachmentCount = 1;
-	render_pass_info.pAttachments = &colorAttachment;
-	render_pass_info.subpassCount = 1;
-	render_pass_info.pSubpasses = &subpass;
-	render_pass_info.dependencyCount = 1;
-	render_pass_info.pDependencies = &dependency;
-	if (vkCreateRenderPass(_logical_device, &render_pass_info, nullptr, &_render_pass) !=
-		VK_SUCCESS) {
-		throw std::runtime_error("Failed to create render pass !");
-	}
-	return _render_pass;
 }

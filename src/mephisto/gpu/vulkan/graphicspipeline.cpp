@@ -79,6 +79,8 @@ void GraphicsPipeline::create_descriptor_sets() {
 		throw std::runtime_error("Failed to create descriptors set.");
 	}
 
+	_texture = nullptr;
+
 	update_descriptor_sets();
 }
 
@@ -91,7 +93,7 @@ void GraphicsPipeline::update_descriptor_sets() {
 
 		VkDescriptorImageInfo imageInfo{};
 		imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-		imageInfo.imageView = _texture_view;
+		imageInfo.imageView = (_texture != nullptr) ? _texture->view() : VK_NULL_HANDLE;
 		imageInfo.sampler = _texture_sampler;
 
 		std::array<VkWriteDescriptorSet, 2> descriptor_writes{};
@@ -143,7 +145,8 @@ void GraphicsPipeline::create_pipeline_layout() {
 	}
 }
 
-void GraphicsPipeline::create_pipeline(std::vector<char> vert_shader_code,
+void GraphicsPipeline::create_pipeline(VkFormat color_format, VkFormat depth_format,
+									   VkFormat stencil_format, std::vector<char> vert_shader_code,
 									   std::vector<char> frag_shader_code) {
 	VkShaderModule vert_shader_module = create_shader_module(vert_shader_code);
 	VkShaderModule frag_shader_module = create_shader_module(frag_shader_code);
@@ -241,11 +244,19 @@ void GraphicsPipeline::create_pipeline(std::vector<char> vert_shader_code,
 	colorBlending.blendConstants[1] = 0.0f;	 // Optional
 	colorBlending.blendConstants[2] = 0.0f;	 // Optional
 	colorBlending.blendConstants[3] = 0.0f;	 // Optional
-	
+
+	VkPipelineDepthStencilStateCreateInfo depth_stencil{};
+	depth_stencil.depthTestEnable = VK_TRUE;
+	depth_stencil.depthWriteEnable = VK_TRUE;
+	depth_stencil.depthCompareOp = VK_COMPARE_OP_LESS;
+	depth_stencil.depthBoundsTestEnable = VK_FALSE;
+	depth_stencil.stencilTestEnable = VK_FALSE;
+
 	VkPipelineRenderingCreateInfo pipeline_rendering_info{};
 	pipeline_rendering_info.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
 	pipeline_rendering_info.colorAttachmentCount = 1;
-	pipeline_rendering_info.pColorAttachmentFormats = &_format;
+	pipeline_rendering_info.pColorAttachmentFormats = &color_format;
+	pipeline_rendering_info.depthAttachmentFormat = depth_format;
 
 	VkGraphicsPipelineCreateInfo pipelineInfo{};
 	pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
@@ -256,11 +267,11 @@ void GraphicsPipeline::create_pipeline(std::vector<char> vert_shader_code,
 	pipelineInfo.pViewportState = &viewport_state;
 	pipelineInfo.pRasterizationState = &rasterizer;
 	pipelineInfo.pMultisampleState = &multisampling;
-	pipelineInfo.pDepthStencilState = nullptr;	// Optional
+	pipelineInfo.pDepthStencilState = &depth_stencil;
 	pipelineInfo.pColorBlendState = &colorBlending;
 	pipelineInfo.pDynamicState = &dynamic_state;
 	pipelineInfo.layout = _pipeline_layout;
-	pipelineInfo.renderPass = nullptr; // _context.render_pass();
+	pipelineInfo.renderPass = nullptr;
 	pipelineInfo.subpass = 0;
 	pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;  // Optional
 	pipelineInfo.basePipelineIndex = -1;			   // Optional
@@ -270,7 +281,6 @@ void GraphicsPipeline::create_pipeline(std::vector<char> vert_shader_code,
 								  nullptr, &_graphics_pipeline) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to create graphics pipeline !");
 	}
-
 
 	vkDestroyShaderModule(_context.logical_device(), frag_shader_module, nullptr);
 	vkDestroyShaderModule(_context.logical_device(), vert_shader_module, nullptr);
@@ -282,17 +292,17 @@ void GraphicsPipeline::update_uniform_buffer(struct UniformBufferObject ubo) {
 	}
 }
 
-GraphicsPipeline::GraphicsPipeline(Context& context, VkFormat& format, const std::string& vert_filename,
+GraphicsPipeline::GraphicsPipeline(Context& context, VkFormat color_format, VkFormat depth_format,
+								   VkFormat stencil_format, const std::string& vert_filename,
 								   const std::string& frag_filename)
 	: _context(context),
-		_format(format),
 	  _uniform_buffers(create_uniform_buffers(std::make_index_sequence<MAX_FRAMES_IN_FLIGHT>{})) {
 	create_descriptor_set_layout();
 	create_pipeline_layout();
 
 	std::vector<char> vert_shader_code = read_file(vert_filename);
 	std::vector<char> frag_shader_code = read_file(frag_filename);
-	create_pipeline(vert_shader_code, frag_shader_code);
+	create_pipeline(color_format, depth_format, stencil_format, vert_shader_code, frag_shader_code);
 
 	for (unsigned i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
 		_uniform_buffers[i].maps_to(&_uniform_buffers_mapped[i]);
@@ -300,13 +310,11 @@ GraphicsPipeline::GraphicsPipeline(Context& context, VkFormat& format, const std
 	create_descriptor_pool();
 	create_descriptor_sets();
 
-	_texture_view = VK_NULL_HANDLE;
 	create_image_sampler();
 }
 
 GraphicsPipeline::~GraphicsPipeline() {
 	vkDestroySampler(_context.logical_device(), _texture_sampler, nullptr);
-	vkDestroyImageView(_context.logical_device(), _texture_view, nullptr);
 
 	vkDestroyDescriptorPool(_context.logical_device(), _descriptor_pool, nullptr);
 	vkDestroyDescriptorSetLayout(_context.logical_device(), _descriptor_set_layout, nullptr);
@@ -329,31 +337,8 @@ VkShaderModule GraphicsPipeline::create_shader_module(const std::vector<char>& c
 }
 
 void GraphicsPipeline::update_texture(Texture& texture) {
-	if (_texture_view != VK_NULL_HANDLE) {
-		vkDestroyImageView(_context.logical_device(), _texture_view, nullptr);
-	}
-
-	create_image_view(texture.image(), texture.format());
-
+	_texture = &texture;
 	update_descriptor_sets();
-}
-
-void GraphicsPipeline::create_image_view(VkImage image, VkFormat format) {
-	VkImageViewCreateInfo viewInfo{};
-	viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-	viewInfo.image = image;
-	viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-	viewInfo.format = format;
-	viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-	viewInfo.subresourceRange.baseMipLevel = 0;
-	viewInfo.subresourceRange.levelCount = 1;
-	viewInfo.subresourceRange.baseArrayLayer = 0;
-	viewInfo.subresourceRange.layerCount = 1;
-
-	if (vkCreateImageView(_context.logical_device(), &viewInfo, nullptr, &_texture_view) !=
-		VK_SUCCESS) {
-		throw std::runtime_error("failed to create texture image view!");
-	}
 }
 
 void GraphicsPipeline::create_image_sampler() {

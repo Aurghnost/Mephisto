@@ -4,67 +4,48 @@ using namespace mephisto;
 
 using namespace vulkan;
 
-Swapchain::Swapchain() {}
+Swapchain::Swapchain(Context& context, CommandPool& cp, VkSurfaceKHR surface) : _context(context) {
+	create_swap_chain(context.physical_device(), context.logical_device(), surface);
+	create_image_views(context.logical_device());
 
-Swapchain::~Swapchain() {}
-
-void Swapchain::recreate(Context* context, VkSurfaceKHR surface) {
-	vkDeviceWaitIdle(context->logical_device());
-	cleanup(context->logical_device());
-	create_swap_chain(context->physical_device(), context->logical_device(), surface);
-	create_image_views(context->logical_device());
-	// create_framebuffers(context->logical_device(), context->render_pass());
+	_depth_buffer.emplace(context, cp, m_swap_chain_extent.width, m_swap_chain_extent.height,
+						  find_depth_format(), VK_IMAGE_TILING_OPTIMAL,
+						  VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+						  VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, VK_IMAGE_ASPECT_DEPTH_BIT);
 }
 
-void Swapchain::create(Context* context, VkSurfaceKHR surface) {
-	create_swap_chain(context->physical_device(), context->logical_device(), surface);
-	create_image_views(context->logical_device());
-	// create_framebuffers(context->logical_device(), context->render_pass());
+Swapchain::~Swapchain() { cleanup(); }
+
+void Swapchain::recreate(VkSurfaceKHR surface) {
+	vkDeviceWaitIdle(_context.logical_device());
+	cleanup();
+	create_swap_chain(_context.physical_device(), _context.logical_device(), surface);
+	create_image_views(_context.logical_device());
 }
 
-VkFormat& Swapchain::surface_format() { return m_swap_chain_surface_format; }
+VkFormat Swapchain::surface_format() { return m_swap_chain_surface_format; }
 VkExtent2D Swapchain::extent() { return m_swap_chain_extent; }
-VkFramebuffer Swapchain::framebuffer(uint32_t image_index) {
-	return m_swap_chain_framebuffers[image_index];
-}
 VkImageView Swapchain::image_view(uint32_t image_index) {
 	return m_swap_chain_image_views[image_index];
 }
 
-VkImage Swapchain::image(uint32_t image_index) {
-	return m_swap_chain_images[image_index];
-}
+VkImage Swapchain::image(uint32_t image_index) { return m_swap_chain_images[image_index]; }
 VkSwapchainKHR Swapchain::swapchain() { return m_swap_chain; }
 
-void Swapchain::create_framebuffers(VkDevice logical_device, VkRenderPass render_pass) {
-	m_swap_chain_framebuffers.resize(m_swap_chain_image_views.size());
-	for (size_t i = 0; i < m_swap_chain_image_views.size(); i++) {
-		VkImageView attachments[] = {m_swap_chain_image_views[i]};
-		VkFramebufferCreateInfo framebufferInfo{};
-		framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-		framebufferInfo.renderPass = render_pass;
-		framebufferInfo.attachmentCount = 1;
-		framebufferInfo.pAttachments = attachments;
-		framebufferInfo.width = m_swap_chain_extent.width;
-		framebufferInfo.height = m_swap_chain_extent.height;
-		framebufferInfo.layers = 1;
-		if (vkCreateFramebuffer(logical_device, &framebufferInfo, nullptr,
-								&m_swap_chain_framebuffers[i]) != VK_SUCCESS) {
-			throw std::runtime_error("Failed to create framebuffer !");
-		}
-	}
-}
+Texture& Swapchain::depth_buffer() { return _depth_buffer.value(); }
 
-void Swapchain::cleanup(VkDevice logical_device) {
-	// for (auto framebuffer : m_swap_chain_framebuffers) {
-	// 	vkDestroyFramebuffer(logical_device, framebuffer, nullptr);
-	// }
+void Swapchain::cleanup() {
 	for (auto image_view : m_swap_chain_image_views) {
-		vkDestroyImageView(logical_device, image_view, nullptr);
+		vkDestroyImageView(_context.logical_device(), image_view, nullptr);
 	}
-	vkDestroySwapchainKHR(logical_device, m_swap_chain, nullptr);
+	vkDestroySwapchainKHR(_context.logical_device(), m_swap_chain, nullptr);
 }
-
+VkFormat Swapchain::find_depth_format() {
+	return SwapChainSupportDetails::find_supported_format(
+		_context.physical_device(),
+		{VK_FORMAT_D32_SFLOAT, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT},
+		VK_IMAGE_TILING_OPTIMAL, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
+}
 void Swapchain::create_swap_chain(VkPhysicalDevice physical_device, VkDevice logical_device,
 								  VkSurfaceKHR surface) {
 	SwapChainSupportDetails swap_chain_support =
@@ -164,4 +145,25 @@ void Swapchain::create_image_views(VkDevice logical_device) {
 			throw std::runtime_error("failed to create image views !");
 		}
 	}
+}
+
+bool Swapchain::acquire_image(VkSemaphore semaphore, uint32_t* imageIndex, VkSurfaceKHR surface) {
+	VkResult result = vkAcquireNextImageKHR(_context.logical_device(), m_swap_chain, UINT64_MAX,
+											semaphore, VK_NULL_HANDLE, imageIndex);
+
+	bool acquired = false;
+	switch (result) {
+		case VK_ERROR_OUT_OF_DATE_KHR:
+			acquired = false;
+			recreate(surface);
+			*imageIndex = (uint32_t)-1;
+			break;
+		case VK_SUBOPTIMAL_KHR:
+		case VK_SUCCESS:
+			acquired = true;
+			break;
+		default:
+			throw std::runtime_error("Failed to acquire swap chain image!");
+	}
+	return acquired;
 }

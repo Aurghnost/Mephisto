@@ -1,11 +1,10 @@
+#include <cassert>
 #include <mephisto/builtins/systems/meshrenderer.hpp>
 
 #include "mephisto/builtins/components/renderer.hpp"
 #include "mephisto/builtins/components/transform.hpp"
 #include "mephisto/gpu/vulkan/swapchain.hpp"
 #include "mephisto/gpu/vulkan/utils.hpp"
-
-#include <cassert>
 
 using namespace mephisto;
 using namespace vulkan;
@@ -92,8 +91,8 @@ void MeshRenderer::run(ecs::World& world) {
 					UINT64_MAX);
 
 	uint32_t imageIndex;
-	if (!_window.acquire_swapchain_image(sync.semaphores_image_available[current_frame],
-										 &imageIndex)) {
+	if (!swapchain.acquire_image(sync.semaphores_image_available[current_frame], &imageIndex,
+								 _window.surface())) {
 		return;
 	}
 
@@ -107,33 +106,43 @@ void MeshRenderer::run(ecs::World& world) {
 	_command_pool.begin(command_buffer);
 
 	// Transition the image layout for rendering
-    transition_image_layout(
-        _command_pool, swapchain.image(imageIndex),
-		VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        0,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
-		VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
-    );
+	transition_image_layout(_command_pool, swapchain.image(imageIndex), VK_IMAGE_ASPECT_COLOR_BIT,
+							VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 0,
+							VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+							VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+							VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
 
-	   // Set up the color attachment
-	VkClearValue clearColor = {.color = {.float32 = {0.0f, 0.0f, 0.0f, 1.0f}}};
+	// Set up the color attachment
+	VkClearValue clear_color = {.color = {.float32 = {0.0f, 0.0f, 0.0f, 1.0f}}};
+	VkClearValue clear_depth = {.depthStencil = {.depth = 1.f, .stencil = 0}};
+
 	VkRenderingAttachmentInfo attachmentInfo = {};
 	attachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-	attachmentInfo.imageView   = swapchain.image_view(imageIndex);
+	attachmentInfo.imageView = swapchain.image_view(imageIndex);
 	attachmentInfo.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-	attachmentInfo.loadOp      = VK_ATTACHMENT_LOAD_OP_CLEAR;
-	attachmentInfo.storeOp     = VK_ATTACHMENT_STORE_OP_STORE;
-	attachmentInfo.clearValue  = clearColor;
+	attachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+	attachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+	attachmentInfo.clearValue = clear_color;
 
-	   // Set up the rendering info
-	   VkRenderingInfo renderingInfo{};
+	VkRenderingAttachmentInfo depthAttachmentInfo = {};
+	depthAttachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+	depthAttachmentInfo.imageView = swapchain.depth_buffer().view(),
+	depthAttachmentInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+	depthAttachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+	depthAttachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+	depthAttachmentInfo.clearValue = clear_depth;
+
+	// Set up the rendering info
+	VkRenderingInfo renderingInfo{};
 	renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
 	renderingInfo.renderArea.offset = {0, 0};
 	renderingInfo.renderArea.extent = swapchain.extent();
-	renderingInfo.layerCount           = 1;
+	renderingInfo.layerCount = 1;
 	renderingInfo.colorAttachmentCount = 1;
-	renderingInfo.pColorAttachments    = &attachmentInfo;
+	renderingInfo.pColorAttachments = &attachmentInfo;
+	renderingInfo.pDepthAttachment = &depthAttachmentInfo;
 
-	   // Begin rendering
+	// Begin rendering
 	vkCmdBeginRendering(command_buffer, &renderingInfo);
 
 	VkViewport viewport{};
@@ -156,12 +165,18 @@ void MeshRenderer::run(ecs::World& world) {
 
 	vkCmdEndRendering(command_buffer);
 
+	transition_image_layout(_command_pool, swapchain.image(imageIndex), VK_IMAGE_ASPECT_COLOR_BIT,
+							VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+							VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+							0, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+							VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+
 	transition_image_layout(
-        _command_pool, swapchain.image(imageIndex),
-		VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-		VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0,
-		VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT
-    );
+		_command_pool, swapchain.depth_buffer().image(), VK_IMAGE_ASPECT_DEPTH_BIT,
+		VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+		VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+		VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+		VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT);
 
 	if (vkEndCommandBuffer(command_buffer) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to record command buffer !");

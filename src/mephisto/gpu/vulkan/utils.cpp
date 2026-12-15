@@ -3,15 +3,9 @@
 using namespace mephisto;
 using namespace vulkan;
 void mephisto::vulkan::transition_image_layout(
-		CommandPool& cp, 
-		VkImage image,
-		VkImageLayout oldLayout,
-		VkImageLayout newLayout, 
-		VkAccessFlags src_access_mask,
-		VkAccessFlags dst_access_mask,
-		VkPipelineStageFlags src_stage,
-		VkPipelineStageFlags dst_stage) 
-{
+	CommandPool& cp, VkImage image, VkImageAspectFlagBits aspect_mask, VkImageLayout oldLayout,
+	VkImageLayout newLayout, VkAccessFlags src_access_mask, VkAccessFlags dst_access_mask,
+	VkPipelineStageFlags src_stage, VkPipelineStageFlags dst_stage) {
 	VkCommandBuffer command_buffer = cp.create();
 	cp.begin(command_buffer);
 
@@ -23,7 +17,7 @@ void mephisto::vulkan::transition_image_layout(
 	barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 
 	barrier.image = image;
-	barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+	barrier.subresourceRange.aspectMask = aspect_mask;
 	barrier.subresourceRange.baseMipLevel = 0;
 	barrier.subresourceRange.levelCount = 1;
 	barrier.subresourceRange.baseArrayLayer = 0;
@@ -31,8 +25,8 @@ void mephisto::vulkan::transition_image_layout(
 	barrier.srcAccessMask = src_access_mask;
 	barrier.dstAccessMask = dst_access_mask;
 
-	vkCmdPipelineBarrier(command_buffer, src_stage, dst_stage, 0, 0, nullptr, 0, nullptr,
-						 1, &barrier);
+	vkCmdPipelineBarrier(command_buffer, src_stage, dst_stage, 0, 0, nullptr, 0, nullptr, 1,
+						 &barrier);
 
 	cp.submit(command_buffer);
 	cp.free(command_buffer);

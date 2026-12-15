@@ -14,6 +14,25 @@ VkSurfaceFormatKHR SwapChainSupportDetails::choose_swap_surface_format(
 	return available_formats[0];
 }
 
+VkFormat SwapChainSupportDetails::find_supported_format(VkPhysicalDevice device,
+														const std::vector<VkFormat>& candidates,
+														VkImageTiling tiling,
+														VkFormatFeatureFlags features) {
+	for (const auto format : candidates) {
+		VkFormatProperties props;
+		vkGetPhysicalDeviceFormatProperties(device, format, &props);
+
+		if (((tiling == VK_IMAGE_TILING_LINEAR) &&
+			 ((props.linearTilingFeatures & features) == features)) ||
+			((tiling == VK_IMAGE_TILING_OPTIMAL) &&
+			 ((props.optimalTilingFeatures & features) == features))) {
+			return format;
+		}
+	}
+
+	throw std::runtime_error("Failed to find swapchain supported format!");
+}
+
 VkPresentModeKHR SwapChainSupportDetails::choose_swap_present_mode(
 	const std::vector<VkPresentModeKHR>& availablePresentModes) {
 #if defined(__ANDROID__)

@@ -24,8 +24,6 @@ class Context {
 
 	inline VkDevice logical_device() { return _logical_device; }
 
-	// inline VkRenderPass render_pass() { return _render_pass; }
-
 	inline VkFormat format() { return _surface_format.format; }
 
 	inline VkQueue graphics_queue() { return _graphics_queue; }
@@ -40,9 +38,6 @@ class Context {
 	VkDevice _logical_device;
 
 	QueueFamilyIndices _qfi;
-
-	// probably possible to put that somewhere else:
-	VkRenderPass _render_pass;
 
 	SwapChainSupportDetails _swapchain_support;
 	VkSurfaceFormatKHR _surface_format;
