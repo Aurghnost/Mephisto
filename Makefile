@@ -110,6 +110,9 @@ INC := $(INC:./%=%)
 SRC = $(foreach e,$(EXT_TO_COMPILE),$(shell find ./$(SRC_DIR)/ -name "*.$(e)"))
 SRC := $(SRC:./%=%)
 
+DEMOS_SRC = $(foreach e,$(EXT_TO_COMPILE), $(shell find ./$(DEMOS_DIR)/ -name "*.$(e)"))
+DEMOS_SRC := $(DEMOS_SRC:./%=%)
+
 OBJ = $(SRC) 
 OBJ := $(OBJ:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 OBJ := $(OBJ:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
@@ -256,7 +259,7 @@ $(LINKER_SCRIPT): $(LD_DIR)/$(LINKER_SCRIPT_TEMPLATE) | $(BUILD_ROOT)
 
 .phony: format
 format:
-	clang-format --assume-filename=filename.h $(SRC) $(INC) $(TESTS_SRC)  -i --style=file 
+	clang-format --assume-filename=filename.h $(SRC) $(INC) $(TESTS_SRC) $(DEMOS_SRC) -i --style=file 
 
 .phony: clean
 clean:
