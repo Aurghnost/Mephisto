@@ -117,7 +117,7 @@ void SparseSet<T>::each(MapFunction fun) {
 template <typename T>
 void SparseSet<T>::each(MapFunction fun, size_t s) {
 	for (size_t index = 0; index < size(); index++) {
-		fun(get(index));
+		fun(get(index, s));
 	}
 }
 
