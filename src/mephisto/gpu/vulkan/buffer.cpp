@@ -76,3 +76,8 @@ void Buffer::fill(void* data) {
 	memcpy(tmp, data, (size_t)_size);
 	vkUnmapMemory(_context.logical_device(), _buffer_memory);
 }
+
+Buffer::~Buffer() {
+	vkDestroyBuffer(_context.logical_device(), _buffer, nullptr);
+	vkFreeMemory(_context.logical_device(), _buffer_memory, nullptr);
+}

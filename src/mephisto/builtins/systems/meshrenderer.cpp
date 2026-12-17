@@ -204,41 +204,34 @@ void MeshRenderer::render_world_record(ecs::World& world, VkCommandBuffer comman
 	// because pipeline switch has high cost.
 	// Grouping by Mesh is nice too.
 	// More generally, one wants to group entities by their renderer component
-	std::unordered_set<GraphicsPipeline*>
-		encountered_pipelines;	// would be useless if entities were guaranteed to be grouped
 	query().foreach<Transform, Renderer>(world, [&](Transform* t, Renderer* r) {
 		vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipeline->pipeline());
 		uint32_t size = 64;
-		if (!encountered_pipelines.contains(r->pipeline)) {
-			uint32_t offset = 64;
-			vkCmdPushConstants(command_buffer, r->pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT,
-							   offset, size, _camera.view());
-			encountered_pipelines.insert(r->pipeline);
-		}
+		uint32_t offset = 64;
+		vkCmdPushConstants(command_buffer, r->pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT,
+						   offset, size, _camera.view());
 
 		math::Matrix<4> model =
 			math::rotation(t->orientation) * math::translation(t->position) * math::scale(t->scale);
 
-		uint32_t offset = 0;
+		offset = 0;
 		vkCmdPushConstants(command_buffer, r->pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT,
 						   offset, size, model);
-		record_command_buffer(command_buffer, *(r->meshbuffer), *(r->pipeline));
+		auto& mb = *(r->meshbuffer);
+		auto& pipeline = *(r->pipeline);
+
+		VkBuffer vertexBuffers[] = {mb.vbo()};
+		VkDeviceSize offsets[] = {0};
+		vkCmdBindVertexBuffers(command_buffer, 0, 1, vertexBuffers, offsets);
+		vkCmdBindIndexBuffer(command_buffer, mb.ibo(), 0, VK_INDEX_TYPE_UINT16);
+
+		vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.layout(),
+								0, 1, &r->descriptors_set(current_frame), 0, nullptr);
+
+		// on peut faire facilement de l'instancing en modifiant la commande ci-dessous :
+		vkCmdDrawIndexed(command_buffer, static_cast<uint32_t>(mb.indices_size()), 1, 0, 0, 0);
+		// vkCmdDraw(command_buffer, static_cast<uint32_t>(m->vertices_size()), 1, 0, 0); //
+		// vertices.size() vertices to draw, 1 instance to render, offset of first vertex, offset of
+		// first instance
 	});
-}
-
-void MeshRenderer::record_command_buffer(VkCommandBuffer command_buffer, MeshBuffer& m,
-										 GraphicsPipeline& pipeline) {
-	VkBuffer vertexBuffers[] = {m.vbo()};
-	VkDeviceSize offsets[] = {0};
-	vkCmdBindVertexBuffers(command_buffer, 0, 1, vertexBuffers, offsets);
-	vkCmdBindIndexBuffer(command_buffer, m.ibo(), 0, VK_INDEX_TYPE_UINT16);
-
-	vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.layout(), 0,
-							1, &pipeline.descriptors_set(current_frame), 0, nullptr);
-
-	// on peut faire facilement de l'instancing en modifiant la commande ci-dessous :
-	vkCmdDrawIndexed(command_buffer, static_cast<uint32_t>(m.indices_size()), 1, 0, 0, 0);
-	// vkCmdDraw(command_buffer, static_cast<uint32_t>(m->vertices_size()), 1, 0, 0); //
-	// vertices.size() vertices to draw, 1 instance to render, offset of first vertex, offset of
-	// first instance
 }

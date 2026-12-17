@@ -34,12 +34,9 @@ struct Matrix {
 		for (unsigned i = 0; i < N; i++) {
 			for (unsigned j = 0; j < N; j++) {
 				float s = 0.f;
-				// std::cerr << "Computing " << i << "," << j << std::endl << "S = ";
 				for (unsigned k = 0; k < N; k++) {
-					// std::cerr << (*this)(i, k) << " * "<< other.get(k, j) << " + ";
 					s += (*this)(i, k) * other.get(k, j);
 				}
-				// std::cerr << std::endl;
 				m(i, j) = s;
 			}
 		}

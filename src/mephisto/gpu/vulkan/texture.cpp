@@ -20,7 +20,13 @@ Texture::Texture(Context& context, CommandPool& cp, Image img) : _context(contex
 
 	staging.fill(img.data());
 
-	_format = VK_FORMAT_R8G8B8A8_SRGB;
+	switch (img.depth()) {
+		case 32:
+			_format = VK_FORMAT_R8G8B8A8_SRGB;
+			break;
+		default:
+			throw std::runtime_error("Image depth is not supported.");
+	}
 
 	create_image(cp, img.width(), img.height(), VK_IMAGE_TILING_OPTIMAL,
 				 VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,

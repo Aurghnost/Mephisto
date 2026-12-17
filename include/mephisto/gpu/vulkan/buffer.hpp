@@ -20,10 +20,7 @@ class Buffer {
 	Buffer(const Buffer&) = delete;
 	Buffer& operator=(Buffer&&) = default;
 	Buffer& operator=(const Buffer&) = default;
-	~Buffer() {
-		vkDestroyBuffer(_context.logical_device(), _buffer, nullptr);
-		vkFreeMemory(_context.logical_device(), _buffer_memory, nullptr);
-	}
+	~Buffer();
 
 	Buffer& maps_to(void** data_ptr);
 

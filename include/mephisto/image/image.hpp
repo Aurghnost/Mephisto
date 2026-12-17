@@ -2,6 +2,7 @@
 #define _MEPHISTO_IMAGE_H_INCLUDED
 
 #include <cstddef>
+#include <iostream>
 #include <memory>
 
 namespace mephisto {

@@ -3,18 +3,21 @@
 #define _MEPHISTO_MESHRENDERER_HPP_INCLUDED
 
 #include <stdint.h>
+
+#include <vector>
 extern "C" {
 #include <vulkan/vulkan.h>
 }
+
 #include <mephisto/builtins/components/renderer.hpp>
 #include <mephisto/builtins/components/transform.hpp>
 #include <mephisto/gpu/vulkan/context.hpp>
 #include <mephisto/mesh/mesh.hpp>
-#include <vector>
 
 #include "mephisto/builtins/components/camera.hpp"
 #include "mephisto/builtins/components/vulkanwindow.hpp"
 #include "mephisto/core/ecs/system.hpp"
+#include "mephisto/gpu/vulkan/config.hpp"
 
 namespace mephisto {
 

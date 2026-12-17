@@ -7,6 +7,11 @@ Image::Image() { _valid = false; }
 Image::Image(const char* filename) {
 	_valid = false;
 	load_from_file(filename);  // set valid to true
+
+	std::cerr << "Width: " << width() << std::endl;
+	std::cerr << "Height: " << width() << std::endl;
+	std::cerr << "Depth: " << depth() << std::endl;
+	std::cerr << "Size: " << size() << std::endl;
 }
 
 Image::~Image() {}
