@@ -91,7 +91,7 @@ void MeshRenderer::run(ecs::World& world) {
 					UINT64_MAX);
 
 	uint32_t imageIndex;
-	if (!swapchain.acquire_image(sync.semaphores_image_available[current_frame], &imageIndex,
+	if (!swapchain.acquire_image(_command_pool, sync.semaphores_image_available[current_frame], &imageIndex,
 								 _window.surface())) {
 		return;
 	}
@@ -189,7 +189,7 @@ void MeshRenderer::run(ecs::World& world) {
 		}
 	}
 
-	_window.present_image(&sync.semaphores_render_finished[current_frame], &imageIndex);
+	_window.present_image(_command_pool, &sync.semaphores_render_finished[current_frame], &imageIndex);
 
 	current_frame = (current_frame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
@@ -212,7 +212,7 @@ void MeshRenderer::render_world_record(ecs::World& world, VkCommandBuffer comman
 						   offset, size, _camera.view());
 
 		math::Matrix<4> model =
-			math::rotation(t->orientation) * math::translation(t->position) * math::scale(t->scale);
+			math::rotation(t->orientation) * math::scale(t->scale) * math::translation(t->position);
 
 		offset = 0;
 		vkCmdPushConstants(command_buffer, r->pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT,

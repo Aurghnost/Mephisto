@@ -1,7 +1,7 @@
 #include "../../test_types.hpp"
 #include "mephisto/core/ecs/pipeline.hpp"
 #include "mephisto/core/ecs/world.hpp"
-#include "mephisto/test/unittest.hpp"
+#include "mephisto/debug/unittest.hpp"
 
 using namespace mephisto;
 using namespace ecs;

@@ -5,7 +5,7 @@
 #include "mephisto/core/ecs/component.hpp"
 #include "mephisto/core/ecs/componentset.hpp"
 #include "mephisto/core/ecs/types.hpp"
-#include "mephisto/test/unittest.hpp"
+#include "mephisto/debug/unittest.hpp"
 
 using namespace mephisto;
 using namespace ecs;

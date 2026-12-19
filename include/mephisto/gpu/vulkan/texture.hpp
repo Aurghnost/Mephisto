@@ -10,7 +10,7 @@ namespace vulkan {
 class Texture {
    public:
 	Texture() = default;
-	Texture(Context &context, CommandPool &cp, Image img);
+	Texture(Context &context, CommandPool &cp, Image& img);
 	Texture(Context &context, CommandPool &cp, uint32_t width, uint32_t height, VkFormat format,
 			VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties,
 			VkImageAspectFlagBits access_mask);

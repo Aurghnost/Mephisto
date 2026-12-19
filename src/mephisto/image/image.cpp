@@ -1,62 +1,68 @@
+#include <fcntl.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include "mephisto/image/image.hpp"
+
 
 using namespace mephisto;
 
-Image::Image() { _valid = false; }
+Image::Image() {}
 
 Image::Image(const char* filename) {
-	_valid = false;
-	load_from_file(filename);  // set valid to true
-
-	std::cerr << "Width: " << width() << std::endl;
-	std::cerr << "Height: " << width() << std::endl;
-	std::cerr << "Depth: " << depth() << std::endl;
-	std::cerr << "Size: " << size() << std::endl;
+	load_from_file(filename);
 }
 
 Image::~Image() {}
 
-bool Image::is_valid() const { return _valid; }
-
 unsigned short int Image::depth() const {
-	switch (_type) {
-		case Image::BMP:
-			return _format.bmp.dibhd.depth;
-		default:
-			return 0;
-	}
+	return _depth;
 }
 
-std::byte* Image::data() { return _data.get(); }
+const std::byte* Image::data() const { return _data.get(); }
 
 unsigned int Image::width() const {
-	switch (_type) {
-		case Image::BMP:
-			return _format.bmp.dibhd.width;
-		default:
-			return 0;
-	}
+	return _width;
 }
 
 unsigned int Image::height() const {
-	switch (_type) {
-		case Image::BMP:
-			return _format.bmp.dibhd.height;
-		default:
-			return 0;
-	}
+	return _height;
 }
 
-void Image::load_from_file(const char* filename) {
-	load_bmp_from_file(filename);
-	_type = Image::BMP;
-	// switch (_type) {
-	// case Image::BMP:
+void Image::load_from_file(const char* filename) {	
+	int fd;	 // file descriptor
+	int fs;	 // file status
+	(void)fs;
+	struct stat st;	 // status
+	size_t filesize;
 
-	// 	break;
-	// case Image::PNG:
-	// 	break;
-	// case Image::JPEG:
-	// 	break;
-	// }
+	std::byte* ptr;
+	if (-1 == (fd = open(filename, O_RDONLY))) {
+		throw std::runtime_error("Error opening image file");
+	}
+
+	fs = fstat(fd, &st);
+	filesize = st.st_size;
+
+	ptr = (std::byte*)mmap(NULL, filesize, PROT_READ, MAP_SHARED, fd, 0);
+	if (ptr == MAP_FAILED) {
+		throw std::runtime_error("Error on image file memory mapping");
+	}
+
+	Image::Format format = *((Image::Format*)ptr);
+	switch (format) {
+		case BMP:
+			load_bmp(ptr);
+			break;
+		default:
+			throw std::runtime_error("Image File Format unsupported yet.");
+	}
+
+	fs = munmap(ptr, filesize);
+	if (fs == -1) {
+		throw std::runtime_error("Error unmapping an image file");
+	}
+	close(fd);
 }

@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include "mephisto/test/unittest.hpp"
+#include "mephisto/debug/unittest.hpp"
 
 using mephisto::Unittest;
 using namespace mephisto::math;

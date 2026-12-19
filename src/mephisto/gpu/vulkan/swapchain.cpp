@@ -16,11 +16,16 @@ Swapchain::Swapchain(Context& context, CommandPool& cp, VkSurfaceKHR surface) : 
 
 Swapchain::~Swapchain() { cleanup(); }
 
-void Swapchain::recreate(VkSurfaceKHR surface) {
+void Swapchain::recreate(CommandPool &cp, VkSurfaceKHR surface) {
 	vkDeviceWaitIdle(_context.logical_device());
 	cleanup();
 	create_swap_chain(_context.physical_device(), _context.logical_device(), surface);
 	create_image_views(_context.logical_device());
+
+	_depth_buffer.emplace(_context, cp, m_swap_chain_extent.width, m_swap_chain_extent.height,
+						  find_depth_format(), VK_IMAGE_TILING_OPTIMAL,
+						  VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+						  VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, VK_IMAGE_ASPECT_DEPTH_BIT);
 }
 
 VkFormat Swapchain::surface_format() { return m_swap_chain_surface_format; }
@@ -147,7 +152,7 @@ void Swapchain::create_image_views(VkDevice logical_device) {
 	}
 }
 
-bool Swapchain::acquire_image(VkSemaphore semaphore, uint32_t* imageIndex, VkSurfaceKHR surface) {
+bool Swapchain::acquire_image(CommandPool &cp, VkSemaphore semaphore, uint32_t* imageIndex, VkSurfaceKHR surface) {
 	VkResult result = vkAcquireNextImageKHR(_context.logical_device(), m_swap_chain, UINT64_MAX,
 											semaphore, VK_NULL_HANDLE, imageIndex);
 
@@ -155,7 +160,7 @@ bool Swapchain::acquire_image(VkSemaphore semaphore, uint32_t* imageIndex, VkSur
 	switch (result) {
 		case VK_ERROR_OUT_OF_DATE_KHR:
 			acquired = false;
-			recreate(surface);
+			recreate(cp, surface);
 			*imageIndex = (uint32_t)-1;
 			break;
 		case VK_SUBOPTIMAL_KHR:

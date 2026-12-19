@@ -32,7 +32,7 @@ VulkanWindow::VulkanWindow(unsigned short width, unsigned short height, const ch
 
 VulkanWindow::~VulkanWindow() {}
 
-bool VulkanWindow::present_image(VkSemaphore* semaphore, const uint32_t* imageIndex) {
+bool VulkanWindow::present_image(CommandPool &cp, VkSemaphore* semaphore, const uint32_t* imageIndex) {
 	Swapchain& swapchain = _swapchain.value();
 
 	VkPresentInfoKHR presentInfo{};
@@ -61,7 +61,7 @@ bool VulkanWindow::present_image(VkSemaphore* semaphore, const uint32_t* imageIn
 			throw std::runtime_error("Failed to preesent swap chain image!");
 	}
 	if (inputevent.test(InputEvent::Resized) || !presented) {
-		swapchain.recreate(_surface);
+		swapchain.recreate(cp, _surface);
 	}
 	return presented;
 }

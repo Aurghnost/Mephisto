@@ -4,6 +4,8 @@
 
 #include <stdexcept>
 #include <vector>
+#include <unordered_map>
+#include <initializer_list>
 
 extern "C" {
 #include <string.h>
@@ -14,11 +16,13 @@ extern "C" {
 #include <mephisto/gpu/vulkan/commandpool.hpp>
 #include <mephisto/gpu/vulkan/context.hpp>
 #include <mephisto/mesh/vertex.hpp>
+#include "mephisto/model/material.hpp"
 
 namespace mephisto {
 using namespace vulkan;
 class Mesh {
    public:
+	using Indice = uint16_t;
 	Mesh() = default;
 
 	// TODO:
@@ -26,22 +30,28 @@ class Mesh {
 	Mesh(const char* filename);
 	~Mesh();
 
-	std::size_t indices_size() const;
-	std::size_t vertices_size() const;
-	std::vector<Vertex> get_vertices();
-	std::vector<uint16_t> get_indices();
+	const std::vector<Vertex> get_vertices() const;
+	const std::vector<Indice> get_indices() const;
 
-	//! Add a vertex to the mesh vertices buffer
-	void add_vertex(Vertex v);
+	//! Adds a vertex to the mesh vertices buffer
+	/**
+	 * @returns the vertex indice
+	 */
+	Indice add_vertex(Vertex v);
 
-	//! Add an indice to the mesh index buffer
-	void add_indice(uint16_t i);
+	//! Adds an indice to the mesh index buffer
+	void add_indice(Indice i);
+
+	//! Adds a face to the mesh given it's vertex indices
+	void add_face(std::initializer_list<Indice> l);
 
    private:
 	std::vector<Vertex> _vertices;
 	// uint16_t si on a que 65536 vertices uniques
 	// vkCmdBindIndexBuffer à changer en conséquence dans le renderer
-	std::vector<uint16_t> _indices;
+	std::vector<Indice> _indices;
+
+	std::unordered_map<Vertex, Indice> _vertices_indices;
 };
 }  // namespace mephisto
 
@@ -56,7 +66,7 @@ namespace vulkan {
  */
 class MeshBuffer {
    public:
-	MeshBuffer(Context& context, CommandPool& cp, Mesh& mesh);
+	MeshBuffer(Context& context, CommandPool& cp, const Mesh& mesh);
 	~MeshBuffer();
 
 	/**

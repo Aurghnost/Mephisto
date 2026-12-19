@@ -30,7 +30,7 @@ class Swapchain {
 	Swapchain(Context& context, CommandPool& cp, VkSurfaceKHR surface);
 	~Swapchain();
 
-	void recreate(VkSurfaceKHR surface);
+	void recreate(CommandPool &cp, VkSurfaceKHR surface);
 
 	VkFormat surface_format();
 	VkExtent2D extent();
@@ -52,7 +52,7 @@ class Swapchain {
 	 *
 	 * @note Throws exception on currently not handled errors
 	 */
-	bool acquire_image(VkSemaphore semaphore, uint32_t* imageIndex, VkSurfaceKHR surface);
+	bool acquire_image(CommandPool &cp, VkSemaphore semaphore, uint32_t* imageIndex, VkSurfaceKHR surface);
 
    private:
 	void cleanup();

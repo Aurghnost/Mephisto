@@ -13,12 +13,12 @@ Texture::Texture(Context& context, CommandPool& cp, uint32_t width, uint32_t hei
 	create_image_view(aspect_mask);
 }
 
-Texture::Texture(Context& context, CommandPool& cp, Image img) : _context(context) {
+Texture::Texture(Context& context, CommandPool& cp, Image& img) : _context(context) {
 	Buffer staging =
 		Buffer(context, img.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
 			   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
-	staging.fill(img.data());
+	staging.fill((void*)(img.data()));
 
 	switch (img.depth()) {
 		case 32:

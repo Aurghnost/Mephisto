@@ -8,27 +8,16 @@
 namespace mephisto {
 class Image {
    public:
-	typedef enum { BMP, PNG, JPEG } FormatType;
-	typedef enum {
-		BI_RGB = 0,
-		BI_RLE8,
-		BI_RLE4,
-		BI_BITFIELDS,
-		BI_JPEG,
-		BI_PNG,
-		BI_ALPHABITFIELDS,
-		BI_CMYK = 11,
-		BI_CMYKRLE8,
-		BI_CMYKRLE4
-	} BMPCompressionMode;
-
+	enum Format : uint16_t {
+		BMP = 0x4D42
+	};
 	Image();
+	Image(const Image&) = default;
 	Image(const char* filename);
 	~Image();
 
-	void load_from_file(const char* filename);
-
-	std::byte* data();
+	// Getters
+	const std::byte* data() const;
 	unsigned short int depth() const;
 	unsigned int width() const;
 	unsigned int height() const;
@@ -38,35 +27,26 @@ class Image {
 	bool is_valid() const;
 
    private:
-	union Format {
-		struct BMPFormat {
-			struct BMPHeader {
-				unsigned short int type;
-				unsigned int filesize;	// in bytes
-				unsigned int dsa;		// data starting adress // in bytes
-			} bmphd;
-			struct DIBHeader {
-				unsigned int dib_size;
-				unsigned int width;		   // in pixels
-				unsigned int height;	   // in pixels
-				unsigned short int depth;  // in bits
-				BMPCompressionMode cmode;
-				signed int hres;			 // horizontal res (pixel/meter)
-				signed int vres;			 // vertical res (pixel/meter)
-				unsigned int mask_index[4];	 // 0 = red, 1 = green, 2 = blue, 3 = alpha
-			} dibhd;
+	uint32_t _width; //! Image width in pixels
+	uint32_t _height; //! Image height in pixels
+	uint16_t _depth;//! Image single pixel depth in bits
 
-		} bmp;
-		struct PNGFormat {
-		} png;
-	} _format;
-	FormatType _type;
-	std::unique_ptr<std::byte[]> _data;
-	bool _valid;
 
-	void load_bmp_from_file(const char* filename);
-	void load_png_from_file(const char* filename);
-	void load_jpg_from_file(const char* filename);
+	//! Loads a image with format BMP from a file
+	/**
+	 * @param[in] filename Name of the BMP image file
+	 */
+	void load_bmp(const std::byte* ptr);
+
+	//! Loads a image from a file
+	/**
+	 * @param[in] filename Name of the image file
+	 *
+	 * @warning Throw an exception if format is unknown, or if an error occurs during file loading
+	 */
+	void load_from_file(const char* filename);
+	
+	std::unique_ptr<std::byte[]> _data; //! Uncompressed raw data of the image 
 };
 }  // namespace mephisto
 

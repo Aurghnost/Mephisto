@@ -58,7 +58,7 @@ class VulkanWindow : public Window {
 	 *
 	 * @note Throws exception on currently not handled errors
 	 */
-	bool present_image(VkSemaphore* semaphore, const uint32_t* imageIndex);
+	bool present_image(CommandPool &cp, VkSemaphore* semaphore, const uint32_t* imageIndex);
 
    private:
 	void create_surface();

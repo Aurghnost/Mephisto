@@ -1,12 +1,20 @@
 #include "mephisto/math/vector.hpp"
+#include "mephisto/math/utils.hpp"
 
-#include "mephisto/test/unittest.hpp"
+#include "mephisto/debug/unittest.hpp"
 
 using mephisto::Unittest;
+using mephisto::math::near;
 using mephisto::math::Vector;
 
 namespace {
-bool near(float a, float b, float eps = 1e-5f) { return std::fabs(a - b) <= eps; }
+void vector_hashing(Unittest& t) {
+	std::hash<Vector<3>> hash_v3{};
+	const Vector<3> v1{1.0f, 2.0f, 3.0f};
+	const Vector<3> v2{1.0f, 2.0f, 3.0f};
+
+	t.assert(hash_v3(v1) == hash_v3(v2));
+}
 
 void vector_construction_and_access(Unittest& t) {
 	const Vector<3> v{1.0f, 2.0f, 3.0f};
@@ -68,6 +76,7 @@ void vector_normalization(Unittest& t) {
 
 int main(int argc, char* argv[]) {
 	Unittest unit;
+	unit.add_test("vector hashing", vector_hashing);
 	unit.add_test("vector construction and access", vector_construction_and_access);
 	unit.add_test("vector arithmetic", vector_addition_subtraction_and_negation);
 	unit.add_test("vector compound and scalar multiplication",

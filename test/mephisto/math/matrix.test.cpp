@@ -2,10 +2,12 @@
 
 #include <cmath>
 
-#include "mephisto/test/unittest.hpp"
+#include "mephisto/debug/unittest.hpp"
 
 using mephisto::Unittest;
 using mephisto::math::Matrix;
+using mephisto::math::Vector;
+using mephisto::math::Quaternion;
 
 namespace {
 bool near(float a, float b, float eps = 1e-5f) { return std::fabs(a - b) <= eps; }
@@ -74,6 +76,47 @@ void matrix_transpose(Unittest& t) {
 		for (unsigned j = 0; j < 3; ++j)
 			t.assert(near(m.get(i, j), value - 9.0f + (float)i * 3.f + (float)j));
 }
+
+void matrix_rotation_identity(Unittest& t) {
+	const Quaternion q;
+	Matrix<4> m = mephisto::math::rotation(q);
+
+	t.assert(m == Matrix<4>::identity());
+}
+
+void matrix_90_rotation(Unittest& t) {
+	{
+	const Quaternion q = Quaternion::rotation_x(mephisto::math::rad(90.f));
+
+	Matrix<4> m = mephisto::math::rotation(q);
+	t.assert(near(m(0, 0), 1.f));
+	t.assert(near(m(1, 2), -1.f));
+	t.assert(near(m(2, 1), 1.f));
+	}
+
+	{
+	const Quaternion q = Quaternion::rotation_z(mephisto::math::rad(90.f));
+
+	Matrix<4> m = mephisto::math::rotation(q);
+	t.assert(near(m(2, 2), 1.f));
+	t.assert(near(m(0, 1), -1.f));
+	t.assert(near(m(1, 0), 1.f));
+	}
+
+}
+
+void matrix_any_rotation(Unittest& t) {
+
+	{
+	Quaternion q(
+		mephisto::math::rad(60.f),
+		mephisto::math::Vector<3>{1.f, 2.f, 3.f}
+	);
+	Matrix<4> m = mephisto::math::rotation(q);
+
+	t.assert(m * m.transposed() <=> Matrix<4>::identity());
+	}
+}
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -82,6 +125,9 @@ int main(int argc, char* argv[]) {
 	unit.add_test("matrix element access", matrix_element_access);
 	unit.add_test("matrix multiplication", matrix_multiplication);
 	unit.add_test("matrix transpose", matrix_transpose);
+	unit.add_test("matrix rotation identity", matrix_rotation_identity);
+	unit.add_test("matrix rotation 90°", matrix_90_rotation);
+	unit.add_test("matrix any rotation", matrix_any_rotation);
 	unit.run();
 	return 0;
 }

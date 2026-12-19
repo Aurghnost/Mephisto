@@ -7,21 +7,35 @@ Mesh::Mesh(const char* filename) {}
 
 Mesh::~Mesh() {}
 
-void Mesh::add_vertex(Vertex v) { _vertices.push_back(v); }
+Mesh::Indice Mesh::add_vertex(Vertex v) { 
+	if (_vertices_indices.contains(v)) {
+		return _vertices_indices[v];
+	}
+	_vertices.push_back(v); 
+	_vertices_indices[v] = (Mesh::Indice)_vertices.size()-1;
+	return (Mesh::Indice)_vertices.size()-1;
+}
 
-void Mesh::add_indice(uint16_t i) { _indices.push_back(i); }
+void Mesh::add_indice(Mesh::Indice i) { _indices.push_back(i); }
 
-std::vector<Vertex> Mesh::get_vertices() { return _vertices; }
+const std::vector<Vertex> Mesh::get_vertices() const { return _vertices; }
 
-std::vector<uint16_t> Mesh::get_indices() { return _indices; }
+const std::vector<Mesh::Indice> Mesh::get_indices() const { return _indices; }
 
-MeshBuffer::MeshBuffer(Context& context, CommandPool& cp, Mesh& mesh)
+
+void Mesh::add_face(std::initializer_list<Mesh::Indice> l) {
+	for (auto i : l) {
+		add_indice(i);
+	}
+}
+
+MeshBuffer::MeshBuffer(Context& context, CommandPool& cp, const Mesh& mesh)
 	: _context(context),
 	  _vertices_size(mesh.get_vertices().size()),
 	  _indices_size(mesh.get_indices().size()),
 	  _vbo(Buffer::from<Vertex>(context, cp, mesh.get_vertices(),
 								VK_BUFFER_USAGE_VERTEX_BUFFER_BIT)),
-	  _ibo(Buffer::from<uint16_t>(context, cp, mesh.get_indices(),
+	  _ibo(Buffer::from<Mesh::Indice>(context, cp, mesh.get_indices(),
 								  VK_BUFFER_USAGE_INDEX_BUFFER_BIT)) {}
 MeshBuffer::~MeshBuffer() {}
 

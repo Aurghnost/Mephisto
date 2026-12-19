@@ -7,24 +7,9 @@
 #include "mephisto/gpu/vulkan/graphicspipeline.hpp"
 #include "mephisto/gpu/vulkan/texture.hpp"
 #include "mephisto/mesh/mesh.hpp"
+#include "mephisto/model/model.hpp"
 
 using namespace mephisto;
-// A simple quad mesh with two triangle
-Mesh quad_mesh() {
-	Mesh m;
-	m.add_vertex(Vertex({-0.5, -0.5, 0.0}, {0.0, 0.0, 1.0}, {1.f, 0.f}));
-	m.add_vertex(Vertex({0.5, -0.5, 0.0}, {1.0, 0.0, 0.0}, {0.f, 0.f}));
-	m.add_vertex(Vertex({0.5, 0.5, 0.0}, {0.0, 1.0, 0.0}, {0.f, 1.f}));
-	m.add_vertex(Vertex({-0.5, 0.5, 0.0}, {1.0, 1.0, 1.0}, {1.f, 1.f}));
-
-	m.add_indice(0);
-	m.add_indice(1);
-	m.add_indice(2);
-	m.add_indice(2);
-	m.add_indice(3);
-	m.add_indice(0);
-	return m;
-}
 
 enum Stages {
 	Devices,  //! Holds systems handling game-external devices (e.g. external inputs)
@@ -46,7 +31,7 @@ class Rotater : public ecs::System {
 				.count();
 
 		query().foreach<Transform>(world, [&](Transform* t) {
-			t->orientation = Quaternion::rotation_z(time * math::rad(90.f));
+			t->orientation = Quaternion(time * math::rad(90.f), Vector<3>{1.f, 1.f, 1.f});
 		});
 	}
 };
@@ -57,10 +42,11 @@ int main(int argc, char* argv[]) {
 	vulkan::CommandPool transient_command_pool(context, VK_COMMAND_POOL_CREATE_TRANSIENT_BIT);
 
 	// A Mesh is a global resource, allowing it to be associated to multiple entities
-	Mesh quad = quad_mesh();
-	vulkan::MeshBuffer mb(context, transient_command_pool, quad);
+	Model model("data/models/cube/cube.obj");
+	Image cube("data/models/cube/diffuse.bmp");
+	vulkan::MeshBuffer mb(context, transient_command_pool, model.mesh());
+	vulkan::Texture texture(context, transient_command_pool, cube);
 
-	vulkan::Texture texture(context, transient_command_pool, Image("data/textures/diffuse.bmp"));
 
 	// ECS
 	ecs::World world(1000, 5);

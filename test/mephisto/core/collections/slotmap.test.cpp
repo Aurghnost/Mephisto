@@ -1,6 +1,6 @@
 #include <mephisto/core/collections/slotmap.hpp>
 
-#include "mephisto/test/unittest.hpp"
+#include "mephisto/debug/unittest.hpp"
 
 using namespace mephisto;
 
