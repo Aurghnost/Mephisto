@@ -1,4 +1,4 @@
-#include "mephisto/test/benchmark.hpp"
+#include "mephisto/debug/benchmark.hpp"
 
 using namespace mephisto;
 

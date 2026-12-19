@@ -70,7 +70,7 @@ PROJECT_FILES = \
 
 OBJ_DIR := $(BUILD_ROOT)/obj
 BIN_DIR := $(BUILD_ROOT)/bin
-TESTS_BUILD = $(BUILD_ROOT)/$(TEST_DIR)
+TESTS_BUILD_DIR := $(BUILD_ROOT)/$(TEST_DIR)
 
 DEMOS_BUILD = $(BUILD_ROOT)/$(DEMOS_DIR)
 DEMOS_OBJ_DIR = $(DEMOS_BUILD)/obj
@@ -129,7 +129,6 @@ SHADERS_SRC := $(SHADERS_SRC:./%=%)
 SHADERS_OBJ = $(SHADERS_SRC)
 SHADERS_OBJ := $(foreach e,$(EXT_SHADERS), $(SHADERS_OBJ:$(SHADERS_DIR)/%.$(e)=$(SHADERS_OBJ_DIR)/%.$(e).spv))
 
-
 LIB = $(wildcard $(LIB_DIR)/*.a)
 
 ##### TESTS CONFIG #####
@@ -142,8 +141,8 @@ TESTS := $(TESTS:./%=%)
 
 TESTS_SRC := $(TESTS)
 
-TESTS := $(TESTS:$(TEST_DIR)/%.test.cpp=$(TESTS_BUILD)/%.cpp.exe)
-TESTS := $(TESTS:$(TEST_DIR)/%.test.c=$(TESTS_BUILD)/%.c.exe)
+TESTS := $(TESTS:$(TEST_DIR)/%.test.cpp=$(TESTS_BUILD_DIR)/%.cpp.exe)
+TESTS := $(TESTS:$(TEST_DIR)/%.test.c=$(TESTS_BUILD_DIR)/%.c.exe)
 
 TESTS_OBJ = $(filter-out %/main.o, $(OBJ))
 
@@ -160,13 +159,13 @@ DEMO_OBJ := $(DEMO_OBJ:$(DEMOS_DIR)/$(DEMO)/%.c=$(DEMOS_OBJ_DIR)/$(DEMO)/%.o)
 endif
 
 .phony: all
-all: $(ELF) $(TESTS) $(SHADERS_OBJ) | $(TESTS_BUILD)
+all: $(ELF) $(TESTS) $(SHADERS_OBJ)
 
 .phony: shaders
 shaders: $(SHADERS_OBJ)
 
 .phony: test
-test: $(LINKER_SCRIPT) $(TESTS) | $(TESTS_BUILD)
+test: $(LINKER_SCRIPT) $(TESTS)
 	@echo "Compiled tests ($(BUILD_MOD))"
 	@echo "Running tests..."
 	$(foreach t, $(TESTS), ./$(t);)
@@ -205,11 +204,11 @@ $(DEMOS_OBJ_DIR)/$(DEMO)/%.o: $(DEMOS_DIR)/$(DEMO)/%.cpp | $(DEMOS_OBJ_DIR)
 	@mkdir -p $(dir $@)
 	$(CPPC) $(DEFAULT_FLAGS) -c $< -o $@ $(CPPFLAGS)
 
-$(TESTS_BUILD)/%.cpp.exe: $(TEST_DIR)/%.test.cpp $(MODS_OBJ) $(TESTS_OBJ) | $(TESTS_BUILD) $(TESTS_EXECUTION_DIR)
+$(TESTS_BUILD_DIR)/%.cpp.exe: $(TEST_DIR)/%.test.cpp $(MODS_OBJ) $(TESTS_OBJ) | $(TESTS_BUILD_DIR) $(TESTS_EXECUTION_DIR)
 	@mkdir -p $(dir $@)
 	$(CPPC) $(LINKER_SCRIPT) $(DEFAULT_FLAGS) $< -o $@ $(TESTS_OBJ) $(CPPFLAGS) $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) $(LDFLAGS)
 
-$(TESTS_BUILD)/%.c.exe: $(TEST_DIR)/%.test.c $(MODS_OBJ) $(TESTS_OBJ) | $(TESTS_BUILD) $(TESTS_EXECUTION_DIR)
+$(TESTS_BUILD_DIR)/%.c.exe: $(TEST_DIR)/%.test.c $(MODS_OBJ) $(TESTS_OBJ) | $(TESTS_BUILD_DIR) $(TESTS_EXECUTION_DIR)
 	@mkdir -p $(dir $@)
 	$(CC) $(LINKER_SCRIPT) $(DEFAULT_FLAGS) $< -o $@ $(TESTS_OBJ) $(CFLAGS) $(DEFAULT_LDLIBS) $(foreach l,$(LDLIBS),-l$(l)) $(LDFLAGS)
 
@@ -248,7 +247,7 @@ $(DEMOS_BIN_DIR):
 $(DEMOS_OBJ_DIR):
 	mkdir -p $@
 
-$(TESTS_BUILD):
+$(TESTS_BUILD_DIR):
 	mkdir -p $@
 
 $(SHADERS_OBJ_DIR):
