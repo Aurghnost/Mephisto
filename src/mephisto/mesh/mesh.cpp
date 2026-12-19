@@ -22,7 +22,6 @@ const std::vector<Vertex> Mesh::get_vertices() const { return _vertices; }
 
 const std::vector<Mesh::Indice> Mesh::get_indices() const { return _indices; }
 
-
 void Mesh::add_face(std::initializer_list<Mesh::Indice> l) {
 	for (auto i : l) {
 		add_indice(i);

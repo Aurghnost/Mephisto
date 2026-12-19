@@ -13,7 +13,10 @@ using namespace vulkan;
 struct UniformBufferObject {};
 
 /**
- * Renderer component allowing an entity to be displayed.
+ * Renderer component allowing an entity to be displayed. Needs:
+ * - Vulkan Context : necessarily to operates with Vulkan
+ * - a 3D model : mesh & texture registered in GPU
+ * - a graphics pipeline : specifies the used shaders
  */
 class Renderer {
    private:
@@ -21,6 +24,10 @@ class Renderer {
 
 	std::array<VkDescriptorSet, MAX_FRAMES_IN_FLIGHT> _descriptors_set;
 
+	/**
+	 * Uniform buffer is set for every frame of the swapchain.
+	 * It allows to send entity data to the graphics pipeline shaders.
+	 */
 	std::array<void*, MAX_FRAMES_IN_FLIGHT> _uniform_buffers_mapped;
 	std::array<Buffer, MAX_FRAMES_IN_FLIGHT> _uniform_buffers;
 

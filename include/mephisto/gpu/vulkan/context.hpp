@@ -33,18 +33,17 @@ class Context {
 	inline QueueFamilyIndices qfi() { return _qfi; }
 
    private:
-	VkInstance _instance;
-	VkPhysicalDevice _physical_device;
-	VkDevice _logical_device;
+	VkInstance _instance; //! Vulkan application instance
+	VkPhysicalDevice _physical_device; //! Vulkan physicial device reference
+	VkDevice _logical_device; //! Vulkan logical device reference
 
 	QueueFamilyIndices _qfi;
 
 	SwapChainSupportDetails _swapchain_support;
 	VkSurfaceFormatKHR _surface_format;
 
-	VkQueue _graphics_queue;  // -> for rendering
-	VkQueue _present_queue;	  // -> for swapchain (presenting on surface)
-	///////////////////////////////////////////////////////////////////////////////////////////
+	VkQueue _graphics_queue;  //! Rendering GPU queue
+	VkQueue _present_queue;	  //! Swapchain presenting GPU queue
 
 	bool check_device_extensions(VkPhysicalDevice device);
 	int rate_device_suitability(VkPhysicalDevice device, VkSurfaceKHR surface);

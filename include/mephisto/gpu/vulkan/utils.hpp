@@ -7,6 +7,10 @@
 
 namespace mephisto {
 namespace vulkan {
+/**
+ * GPU synchronized transition from a image layout to another.
+ * Useful to switch from different resource types in a rendering process.
+ */
 void transition_image_layout(CommandPool& cp, VkImage image, VkImageAspectFlagBits aspect_mask,
 							 VkImageLayout oldLayout, VkImageLayout newLayout,
 							 VkAccessFlags src_access_mask, VkAccessFlags dst_access_mask,

@@ -3,8 +3,8 @@
 - scene graph
 - find a way to allow any count of archetypes/of components
 - differentiate between components with no data and components with data, to allow more components count
-- events observers
 - add conditions to queries and ability to specify the query cache data structure for optimization
+- Bus events queue & events observers
 
 # Data structures
 - Optimized hash table to replace std::unordered_map
@@ -14,8 +14,10 @@
 
 # Files
 Files formats to read:
-- OBJ => needed for basic mesh testing
-- TTF or OTF => font families
+- OBJ : basic format features are supported, needs:
+	+ full material integration
+	+ sub meshes groups
+- TTF & OTF => font families
 
 # Vulkan
 **Features to upgrade:**
@@ -27,18 +29,14 @@ Files formats to read:
 	- *aliasing* : if some memory blocks aren't used for rendering operations *and* are refreshed, it should be possible to reuse them
 - Graphics Pipeline :
 	- Add building files to configure pipeline (shaders, parameters, ...)
-	- **Minimizing** pipelines count 
 - Context :
 	- Context configuration file
 - Cmd transfers:
 	- add a transfer queue instead of using the graphics queue to do everything (most hardware has at least 16 queues, queues are read in parallel). Note : commands buffers on different queues are independents except if synchronized with a VkSemaphore
 
 **Everything to be done:**
-- Uniform Buffers
-- Texture mapping
-- Depth buffering
+- Rendergraph
 - Mipmaps
 - Multisampling
 - Stencil buffering
-- Loading models
 - Geometric Instancing

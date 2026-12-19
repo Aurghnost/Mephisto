@@ -32,6 +32,11 @@ void Camera::look_at(Vector<3> at) {
 	_dir = at - _position;
 }
 
+void Camera::look_toward(Vector<3> dir) {
+	_dirty = true;
+	_dir = dir;
+}
+
 void Camera::set_position(Vector<3> position) {
 	Vector<3> at = _position + _dir;
 	_dirty = true;

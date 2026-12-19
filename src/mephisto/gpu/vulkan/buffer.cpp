@@ -49,15 +49,15 @@ Buffer::Buffer(Context& context, VkDeviceSize size, VkBufferUsageFlags usage,
 					   0);	// 0 : offset within region of memory
 }
 
-void Buffer::copy(const Buffer& b, CommandPool& cp) {
+void Buffer::copy(const Buffer& src, CommandPool& cp) {
 	VkCommandBuffer command_buffer = cp.create();
 	cp.begin(command_buffer);
 
 	VkBufferCopy copyRegion{};
 	copyRegion.srcOffset = 0;  // Optional
 	copyRegion.dstOffset = 0;  // Optional
-	copyRegion.size = b._size;
-	vkCmdCopyBuffer(command_buffer, b._buffer, _buffer, 1, &copyRegion);
+	copyRegion.size = src._size;
+	vkCmdCopyBuffer(command_buffer, src._buffer, _buffer, 1, &copyRegion);
 
 	cp.submit(command_buffer);
 	cp.free(command_buffer);
@@ -70,10 +70,10 @@ Buffer& Buffer::maps_to(void** data_ptr) {
 
 void Buffer::unmap() { vkUnmapMemory(_context.logical_device(), _buffer_memory); }
 
-void Buffer::fill(void* data) {
+void Buffer::fill(const void* data, std::size_t nb_bytes) {
 	void* tmp;
 	vkMapMemory(_context.logical_device(), _buffer_memory, 0, _size, 0, &tmp);
-	memcpy(tmp, data, (size_t)_size);
+	memcpy(tmp, data, (nb_bytes > _size) ? (size_t)_size : nb_bytes);
 	vkUnmapMemory(_context.logical_device(), _buffer_memory);
 }
 

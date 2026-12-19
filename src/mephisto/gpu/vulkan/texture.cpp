@@ -18,7 +18,7 @@ Texture::Texture(Context& context, CommandPool& cp, Image& img) : _context(conte
 		Buffer(context, img.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
 			   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
-	staging.fill((void*)(img.data()));
+	staging.fill((void*)(img.data()), img.size());
 
 	switch (img.depth()) {
 		case 32:

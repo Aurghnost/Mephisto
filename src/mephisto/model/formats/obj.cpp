@@ -13,6 +13,12 @@ inline unsigned int fast_atoi(const char *p) {
 	return x;
 }
 
+/*
+ * compute_line_indices use a FSM to handle "f" OBJ lines parsing with 3 states:
+ * - READING_INDICE: reads reference indices to vertex, normals and UV
+ * - INTER_INDICE: handles optional references
+ * - INTER_VERTEX: handles parsing of multiple vertices
+ */
 unsigned compute_line_indices(char *line, std::vector<int> &all_indices) {
 	enum line_state_t : uint8_t {
 		READING_INDICE,

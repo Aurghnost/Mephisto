@@ -32,7 +32,8 @@ extern "C" {
 namespace mephisto {
 using namespace vulkan;
 /**
- * X11 window with vulkan support
+ * X11 window with vulkan support.
+ * The Vulkan support is basically Vulkan Surface + Swapchain.
  */
 class VulkanWindow : public Window {
    public:

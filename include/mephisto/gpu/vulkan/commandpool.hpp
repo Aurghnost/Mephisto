@@ -19,12 +19,18 @@ class CommandPool {
 	VkCommandPool pool() { return _pool; }
 
 	/**
-	 * Allocate, initialize and begin a single time use command buffer.
+	 * Allocates and initializes a single time use command buffer.
 	 */
 	VkCommandBuffer create();
 
+	/**
+	 * Allocates and initializes multiple command buffers.
+	 */
 	std::vector<VkCommandBuffer> create(uint32_t count);
 
+	/**
+	 * Allocates and initializes N command buffers.
+	 */
 	template <uint32_t N>
 	void create(std::array<VkCommandBuffer, N> &array) {
 		VkCommandBufferAllocateInfo allocInfo{};
@@ -36,6 +42,9 @@ class CommandPool {
 		vkAllocateCommandBuffers(_context.logical_device(), &allocInfo, array.data());
 	}
 
+	/**
+	 * Enter a command buffer recording state
+	 */
 	void begin(VkCommandBuffer command_buffer);
 
 	/**
@@ -45,18 +54,27 @@ class CommandPool {
 
 	static void reset(VkCommandBuffer command_buffer) { vkResetCommandBuffer(command_buffer, 0); }
 
-	void free(VkCommandBuffer command_buffer) {
-		vkFreeCommandBuffers(_context.logical_device(), _pool, 1, &command_buffer);
-	}
+	/**
+	 * Free a single buffer in the command pool
+	 */
+	void free(VkCommandBuffer command_buffer);
 
+	/**
+	 * Free multiple buffers in the command pool
+	 */
+	void free(std::vector<VkCommandBuffer> buffers);
+
+	/**
+	 * Free N buffers in the command pool
+	 */
 	template <uint32_t N>
 	void free(std::array<VkCommandBuffer, N> &command_buffers) {
-		vkFreeCommandBuffers(_context.logical_device(), _pool, 1, command_buffers.data());
+		vkFreeCommandBuffers(_context.logical_device(), _pool, N, command_buffers.data());
 	}
 
    private:
-	Context &_context;
-	VkCommandPool _pool;
+	Context &_context; //! Vulkan operating context
+	VkCommandPool _pool; //! Vulkan command pool reference
 };
 
 }  // namespace vulkan

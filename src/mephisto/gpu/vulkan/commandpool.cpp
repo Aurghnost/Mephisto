@@ -28,6 +28,10 @@ VkCommandBuffer CommandPool::create() {
 	return command_buffer;
 }
 
+void CommandPool::free(VkCommandBuffer command_buffer) {
+	vkFreeCommandBuffers(_context.logical_device(), _pool, 1, &command_buffer);
+}
+
 std::vector<VkCommandBuffer> CommandPool::create(uint32_t count) {
 	VkCommandBufferAllocateInfo allocInfo{};
 	allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
@@ -39,6 +43,10 @@ std::vector<VkCommandBuffer> CommandPool::create(uint32_t count) {
 	command_buffers.resize(count);
 	vkAllocateCommandBuffers(_context.logical_device(), &allocInfo, command_buffers.data());
 	return command_buffers;
+}
+
+void CommandPool::free(std::vector<VkCommandBuffer> buffers) {
+	vkFreeCommandBuffers(_context.logical_device(), _pool, (uint32_t)buffers.size(), buffers.data());
 }
 
 void CommandPool::begin(VkCommandBuffer command_buffer) {

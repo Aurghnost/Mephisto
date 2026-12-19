@@ -17,6 +17,9 @@
 
 namespace mephisto {
 namespace vulkan {
+/**
+ * Fixed Vulkan graphics pipeline using dynamic rendering
+ */
 class GraphicsPipeline {
    public:
 	GraphicsPipeline(Context& context, VkFormat color_format, VkFormat depth_format,
@@ -45,16 +48,20 @@ class GraphicsPipeline {
 
 	void create_image_sampler();
 
-	Context& _context;
+	Context& _context; //! Vulkan operating context
+	
+	/**
+	 * Load a shader module given it's compiled SPV code
+	 */
 	VkShaderModule create_shader_module(const std::vector<char>& code);
 
-	VkDescriptorSetLayout _descriptor_set_layout;
-	VkPipelineLayout _pipeline_layout;	//! GraphicsPipeline Layout
-	VkPipeline _graphics_pipeline;		//! GPU Graphics Pipeline
+	VkDescriptorSetLayout _descriptor_set_layout; //! Descriptors set layout for shader data sharing
+	VkPipelineLayout _pipeline_layout;	//! Graphics pipeline layout
+	VkPipeline _graphics_pipeline;		//! GPU graphics pipeline reference
 
 	VkDescriptorPool _descriptor_pool;	//! Descriptors memory pool for allocation
 
-	VkSampler _texture_sampler;
+	VkSampler _texture_sampler; //! Default pipeline textures sampler
 };
 }  // namespace vulkan
 }  // namespace mephisto

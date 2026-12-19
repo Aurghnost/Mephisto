@@ -47,7 +47,6 @@ int main(int argc, char* argv[]) {
 	vulkan::MeshBuffer mb(context, transient_command_pool, model.mesh());
 	vulkan::Texture texture(context, transient_command_pool, cube);
 
-
 	// ECS
 	ecs::World world(1000, 5);
 
@@ -70,7 +69,8 @@ int main(int argc, char* argv[]) {
 		window.swapchain().surface_format(),		 // window surface format
 		window.swapchain().depth_buffer().format(),	 // depth buffer format
 		VK_FORMAT_UNDEFINED,						 // stencil buffer format
-		"build/shaders/test.vert.spv", "build/shaders/test.frag.spv");
+		"build/shaders/test.vert.spv", "build/shaders/test.frag.spv" // vertex and fragment shaders
+	);
 
 	Camera camera(math::rad(45.0f), window.aspect_ratio(), 0.1f);
 	camera.set_position(math::Vector<3>{0.0f, 1.0f, 2.f});

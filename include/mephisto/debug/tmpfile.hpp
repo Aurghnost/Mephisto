@@ -10,7 +10,11 @@
 #include <vector>
 
 namespace mephisto {
-
+/**
+ * Filestream handler specialized for temporary files.
+ * Usage:
+ * auto tmp = TmpFile::create();
+ */
 class TmpFile : public std::iostream {
    public:
 	explicit TmpFile(int fd) : std::iostream(nullptr), _buffer(fd, std::ios::in | std::ios::out) {

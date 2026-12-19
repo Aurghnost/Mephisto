@@ -8,7 +8,7 @@
 
 namespace mephisto {
 /**
- * Basic window handler updating windows events.
+ * Basic window handler updating all windows events.
  */
 class WindowSystem : public ecs::System {
    public:
