@@ -12,6 +12,7 @@ struct Quaternion : Vector<4> {
 	Quaternion();
 	Quaternion(const Vector<4>& v);
 	Quaternion(float w, float i, float j, float k);
+
 	Quaternion(float angle, Vector<3> axis);
 
 	//! Quaternion's conjugate (inverted Imaginary part)

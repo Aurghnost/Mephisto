@@ -43,6 +43,26 @@ struct Matrix {
 		return m;
 	}
 
+	bool operator==(const Matrix<N>& other) const {
+		bool eq = true;
+		for (unsigned i = 0; i < N; i++) {
+			for (unsigned j = 0; j < N; j++) {
+				eq = eq && get(i, j) == other.get(i, j);
+			}
+		}
+		return eq;
+	}
+	
+	bool operator<=>(const Matrix<N>& other) const {
+		bool eq = true;
+		for (unsigned i = 0; i < N; i++) {
+			for (unsigned j = 0; j < N; j++) {
+				eq = eq && near(get(i, j), other.get(i, j));
+			}
+		}
+		return eq;
+	}
+
 	/**
 	 * Transposes this.
 	 */
@@ -139,7 +159,7 @@ Matrix<4> rotation(float angle, const Vector<3> axis);
 /**
  * Computes a rotation matrix from a quaternion
  */
-Matrix<4> rotation(const Quaternion q);
+Matrix<4> rotation(const Quaternion& q);
 }  // namespace math
 }  // namespace mephisto
 

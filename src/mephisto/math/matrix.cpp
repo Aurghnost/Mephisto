@@ -58,11 +58,13 @@ Matrix<4> mephisto::math::rotation(float angle, const Vector<3> axis) {
 	return rotation(Quaternion(angle, axis));
 }
 
-Matrix<4> mephisto::math::rotation(const Quaternion q) {
-	float w = q.scalar();
-	float x = q.get(0);
-	float y = q.get(1);
-	float z = q.get(2);
+Matrix<4> mephisto::math::rotation(const Quaternion& q) {
+	const Quaternion qn = q.normalized();
+
+	float w = qn.scalar();
+	float x = qn.get(0);
+	float y = qn.get(1);
+	float z = qn.get(2);
 	float x2 = x * x;
 	float y2 = y * y;
 	float z2 = z * z;
@@ -72,7 +74,7 @@ Matrix<4> mephisto::math::rotation(const Quaternion q) {
 	float xy = x * y;
 	float xz = x * z;
 	float yz = y * z;
-	Matrix<4> m;
+	Matrix<4> m = Matrix<4>::identity();
 	m(3, 3) = 1.;
 	m(0, 0) = 1 - 2 * (y2 + z2);
 	m(1, 1) = 1 - 2 * (x2 + z2);
@@ -81,8 +83,8 @@ Matrix<4> mephisto::math::rotation(const Quaternion q) {
 	m(0, 1) = 2 * (xy - wz);
 	m(2, 0) = 2 * (xz - wy);
 	m(0, 2) = 2 * (xz + wy);
-	m(1, 2) = 2 * (yz + wx);
-	m(2, 1) = 2 * (yz - wx);
+	m(1, 2) = 2 * (yz - wx);
+	m(2, 1) = 2 * (yz + wx);
 	return m;
 }
 

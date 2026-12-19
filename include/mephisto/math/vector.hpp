@@ -37,6 +37,14 @@ struct Vector {
 		}
 	}
 
+	bool operator==(const Vector<N>& other) const {
+		bool eq = true;
+		for (unsigned i = 0; i < N; i++) {
+			eq = eq && get(i) == other.get(i);
+		}
+		return eq;
+	}
+
 	/**
 	 * @returns Normalized vector of this
 	 */
@@ -76,6 +84,18 @@ struct Vector {
 	void operator+=(const Vector<N>& other) {
 		for (unsigned i = 0; i < N; i++) {
 			data[i] += other.get(i);
+		}
+	}
+	
+	void operator/=(float f) {
+		for (unsigned i = 0; i < N; i++) {
+			data[i] /= f;
+		}
+	}
+
+	void operator*=(float f) {
+		for (unsigned i = 0; i < N; i++) {
+			data[i] *= f;
 		}
 	}
 
@@ -125,5 +145,20 @@ std::ostream& operator<<(std::ostream& out, Vector<N> v) {
 
 }  // namespace math
 }  // namespace mephisto
+
+template <uint32_t N>
+struct std::hash<mephisto::math::Vector<N>> {
+	std::size_t operator()(const mephisto::math::Vector<N>& vect) const noexcept {
+		std::size_t seed = 0;
+        auto combine = [&seed](std::size_t h) {
+            seed ^= h + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+        };
+		std::hash<float> hasher_f{};
+		for (uint32_t i = 0; i < N; i++) {
+			combine(hasher_f(vect.get(i)));
+		}
+		return seed;
+	}
+};
 
 #endif

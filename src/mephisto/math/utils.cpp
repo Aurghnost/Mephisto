@@ -1,4 +1,3 @@
-
 #include "mephisto/math/utils.hpp"
 
 using namespace mephisto;
